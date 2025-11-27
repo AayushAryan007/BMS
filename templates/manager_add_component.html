@@ -1,0 +1,82 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Add Component - {{ department.name }}{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'manager_dashboard' %}" class="nav-link" data-page="overview">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_components' %}" class="nav-link active" data-page="components">
+      <span class="icon">🧩</span>
+      <span>Components</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="expense">
+      <span class="icon">💰</span>
+      <span>Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="add-expense">
+      <span class="icon">➕</span>
+      <span>Add Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="request-budget">
+      <span class="icon">📝</span>
+      <span>Request Budget</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="history">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Add Component{% endblock %}
+
+{% block content %}
+<div class="form-container">
+  <div class="form-card">
+    <div class="form-header">
+      <h2>Create New Component</h2>
+      <p>Add a new component to {{ department.name }}</p>
+    </div>
+    
+    <form method="POST" action="{% url 'manager_add_component' %}" class="entity-form">
+      {% csrf_token %}
+      
+      <div class="form-group">
+        <label for="name">Component Name <span class="required">*</span></label>
+        <input type="text" id="name" name="name" class="form-control" required placeholder="Enter component name">
+      </div>
+      
+      <div class="form-group">
+        <label for="department">Department</label>
+        <input type="text" class="form-control" value="{{ department.name }}" disabled>
+      </div>
+      
+      <div class="form-group">
+        <label for="amount">Initial Amount (₹) <span class="optional">(Optional)</span></label>
+        <input type="number" id="amount" name="amount" class="form-control" step="0.01" min="0" placeholder="0.00">
+        <small class="form-text">You can add expenses to this component later</small>
+      </div>
+      
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Create Component</button>
+        <a href="{% url 'manager_components' %}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -17,7 +17,13 @@
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="requests">
+    <a href="{% url 'admin_budget' %}" class="nav-link" data-page="budget">
+      <span class="icon">💰</span>
+      <span>Budget</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'admin_requests' %}" class="nav-link" data-page="requests">
       <span class="icon">📬</span>
       <span>Requests</span>
     </a>

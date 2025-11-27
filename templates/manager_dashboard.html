@@ -1,4 +1,5 @@
 {% extends 'base_dashboard.html' %}
+{% load custom_filters %}
 
 {% block title %}Manager Dashboard{% endblock %}
 
@@ -11,25 +12,25 @@
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="components">
+    <a href="{% url 'manager_components' %}" class="nav-link" data-page="components">
       <span class="icon">🧩</span>
       <span>Components</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="expense">
+    <a href="{% url 'manager_expenses' %}" class="nav-link" data-page="expense">
       <span class="icon">💰</span>
-      <span>Expense</span>
+      <span>Expenses</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="add-expense">
+    <a href="{% url 'manager_add_expense' %}" class="nav-link" data-page="add-expense">
       <span class="icon">➕</span>
       <span>Add Expense</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="request-budget">
+    <a href="{% url 'manager_request_budget' %}" class="nav-link" data-page="request-budget">
       <span class="icon">📝</span>
       <span>Request Budget</span>
     </a>
@@ -50,6 +51,55 @@
   {% if department %}
   <div class="department-info">
     <h2>{{ department.name }} Department</h2>
+    <p>{{ current_month|date:"F Y" }}</p>
+  </div>
+  
+  <!-- Budget Overview Card -->
+  <div class="budget-overview-card">
+    <div class="budget-header">
+      <h3>💰 Current Month Budget</h3>
+      <span class="budget-month">{{ current_month|date:"F Y" }}</span>
+    </div>
+    <div class="budget-stats-grid">
+      <div class="budget-stat">
+        <div class="budget-label">Total Budget</div>
+        <div class="budget-value total">₹{{ total_budget|floatformat:2 }}</div>
+      </div>
+      <div class="budget-stat">
+        <div class="budget-label">Total Expenses</div>
+        <div class="budget-value expenses">₹{{ total_expenses|floatformat:2 }}</div>
+      </div>
+      <div class="budget-stat">
+        <div class="budget-label">Available Budget</div>
+        <div class="budget-value available {% if available_budget < 0 %}negative{% endif %}">
+          ₹{{ available_budget|floatformat:2 }}
+        </div>
+      </div>
+      <div class="budget-stat">
+        <div class="budget-label">Usage</div>
+        <div class="budget-value">
+          {{ usage_percent|default:"0" }}%
+        </div>
+      </div>
+    </div>
+    <div class="budget-progress">
+      <div class="progress-bar">
+        <div class="progress-fill" style="--width: {{ usage_percent|default:'0' }}%"></div>
+      </div>
+    </div>
+    {% if total_budget == 0 %}
+    <div class="budget-alert">
+      ⚠️ No budget allocated for this month! Please contact admin.
+    </div>
+    {% elif available_budget < 0 %}
+    <div class="budget-alert">
+      ⚠️ Budget exceeded! Please request additional budget.
+    </div>
+    {% elif available_budget < total_budget|multiply:0.2 %}
+    <div class="budget-warning">
+      ⚠️ Low budget remaining. Consider requesting increment.
+    </div>
+    {% endif %}
   </div>
   
   <div class="stats-grid">
@@ -61,9 +111,9 @@
       </div>
     </div>
     <div class="stat-card">
-      <div class="stat-icon">💰</div>
+      <div class="stat-icon">💸</div>
       <div class="stat-details">
-        <h3>Total Expenses</h3>
+        <h3>This Month Expenses</h3>
         <p class="stat-number">₹{{ total_expenses|floatformat:2 }}</p>
       </div>
     </div>
@@ -77,8 +127,8 @@
     <div class="stat-card">
       <div class="stat-icon">📊</div>
       <div class="stat-details">
-        <h3>Avg. Component Cost</h3>
-        <p class="stat-number">₹{% if components_count > 0 %}{{ total_expenses|divisibleby:components_count|floatformat:2 }}{% else %}0.00{% endif %}</p>
+        <h3>Budget Status</h3>
+        <p class="stat-number">{{ usage_percent|default:"N/A" }}{% if usage_percent %}%{% endif %}</p>
       </div>
     </div>
   </div>
