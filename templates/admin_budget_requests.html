@@ -1,0 +1,116 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Budget Requests - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.requests-container{max-width:1200px;margin:24px auto;padding:0 12px}
+.page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:linear-gradient(135deg,#667eea,#764ba2);padding:20px 24px;border-radius:16px;color:#fff}
+.page-header h1{margin:0;font-size:22px;font-weight:700}
+.filters{display:flex;gap:10px;align-items:center}
+.filter-input,.filter-select{padding:10px;border:2px solid #e0e0e0;border-radius:8px}
+.card{background:#fff;border-radius:12px;border:1px solid #e9ecef;padding:16px;display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.card + .card{margin-top:12px}
+.meta{font-size:13px;color:#7f8c8d}
+.amount{font-weight:700;color:#2c3e50}
+.actions{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.btn{padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+.btn-approve{background:#27ae60;color:#fff}
+.btn-reject{background:#e74c3c;color:#fff}
+.revise-form{display:flex;gap:8px}
+.revise-input{width:120px;padding:8px;border:2px solid #e0e0e0;border-radius:8px}
+.note-input{flex:1;padding:8px;border:2px solid #e0e0e0;border-radius:8px}
+.status-pill{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.status-pending{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+.status-approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+.status-rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+.pagination{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.page-btn{padding:8px 12px;border-radius:8px;border:1px solid #e0e0e0;background:#fff;cursor:pointer;text-decoration:none;color:#2c3e50}
+.page-btn.active{background:#667eea;color:#fff;border-color:#667eea}
+</style>
+{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li><a href="{% url 'admin_dashboard' %}" class="nav-link"><span class="icon">📊</span><span>Overview</span></a></li>
+  <li><a href="{% url 'all_entities' %}" class="nav-link"><span class="icon">📋</span><span>All Entities</span></a></li>
+  <li><a href="{% url 'admin_budget' %}" class="nav-link"><span class="icon">💰</span><span>Budget</span></a></li>
+  <li><a href="{% url 'admin_budget_requests' %}" class="nav-link active"><span class="icon">📬</span><span>Requests</span></a></li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Budget Increment Requests{% endblock %}
+
+{% block content %}
+<div class="requests-container">
+  <div class="page-header">
+    <h1>📬 Budget Requests</h1>
+    <form class="filters" method="get">
+      <input class="filter-input" type="text" name="q" value="{{ q }}" placeholder="Search dept, reason, admin notes, user">
+      <select class="filter-select" name="status">
+        <option value="">All</option>
+        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+      </select>
+      <button class="btn" type="submit">Filter</button>
+    </form>
+  </div>
+
+  {% if requests %}
+    {% for r in requests %}
+    <div class="card">
+      <div>
+        <div class="amount">₹{{ r.requested_amount|floatformat:2 }}</div>
+        <div class="meta">
+          Dept: <strong>{{ r.department.name }}</strong> • Month: {{ r.month|date:"Y-m" }} • By: {{ r.requested_by|default:"—" }} • On: {{ r.requested_at|date:"M d, Y H:i" }}
+        </div>
+        <div class="meta">Reason: {{ r.reason }}</div>
+        <div class="meta">Admin Notes: {{ r.admin_notes|default:"—" }}</div>
+      </div>
+      <div class="actions">
+        {% if r.status == 'pending' %}
+          <form method="post" action="{% url 'admin_approve_budget_request' r.id %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-approve">Approve</button>
+          </form>
+          <form method="post" action="{% url 'admin_reject_budget_request' r.id %}">
+            {% csrf_token %}
+            <input class="note-input" type="text" name="note" placeholder="Reason (optional)">
+            <button type="submit" class="btn btn-reject">Reject</button>
+          </form>
+          <form class="revise-form" method="post" action="{% url 'admin_revise_budget_request' r.id %}">
+            {% csrf_token %}
+            <input class="revise-input" type="number" name="new_amount" step="0.01" min="0" placeholder="New ₹">
+            <input class="note-input" type="text" name="note" placeholder="Admin note (optional)">
+            <button type="submit" class="btn">Revise</button>
+          </form>
+        {% else %}
+          <span class="status-pill {% if r.status == 'approved' %}status-approved{% 
+                                   elif r.status == 'rejected' %}status-rejected{% 
+                                   elif r.status == 'revised' %}status-revised{% 
+                                   else %}status-pending{% endif %}">
+            {{ r.status|title }}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if page_obj %}
+    <div class="pagination">
+      {% if page_obj.has_previous %}
+        <a class="page-btn" href="?page={{ page_obj.previous_page_number }}&status={{ status_filter }}&q={{ q }}">&laquo; Prev</a>
+      {% endif %}
+      <span class="page-btn active">{{ page_obj.number }}</span>
+      {% if page_obj.has_next %}
+        <a class="page-btn" href="?page={{ page_obj.next_page_number }}&status={{ status_filter }}&q={{ q }}">Next &raquo;</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  {% else %}
+    <p style="text-align:center;color:#7f8c8d;">No requests found.</p>
+  {% endif %}
+</div>
+{% endblock %}

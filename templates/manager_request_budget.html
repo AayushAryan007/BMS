@@ -1,0 +1,125 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Request Budget - Manager Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.request-container{max-width:800px;margin:24px auto;padding:0 12px}
+.card{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.08);overflow:hidden}
+.card-header{padding:24px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}
+.card-header h2{margin:0;font-size:22px;font-weight:700}
+.card-body{padding:24px}
+.form-group{margin-bottom:18px}
+label{display:block;margin-bottom:8px;font-weight:600;color:#2c3e50}
+.form-control{width:100%;padding:12px 14px;border:2px solid #e0e0e0;border-radius:8px;font-size:15px}
+.form-control:focus{outline:none;border-color:#667eea;box-shadow:0 0 0 4px rgba(102,126,234,.1)}
+small.help{display:block;margin-top:6px;color:#7f8c8d}
+.actions{display:flex;gap:10px;margin-top:18px}
+.btn{padding:12px 18px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+.btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}
+.btn-secondary{background:#ecf0f1;color:#2c3e50}
+.req-info{margin-top:18px;padding:14px;background:#f8f9fa;border:1px solid #e9ecef;border-radius:10px}
+.status-pill{display:inline-block;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.status-pending{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+.status-approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+.status-rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+</style>
+{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'manager_dashboard' %}" class="nav-link">
+      <span class="icon">📊</span><span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'view_components' %}" class="nav-link">
+      <span class="icon">🧩</span><span>Components</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_expenses' %}" class="nav-link">
+      <span class="icon">💰</span><span>Expenses</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_add_expense' %}" class="nav-link">
+      <span class="icon">➕</span><span>Add Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_request_budget' %}" class="nav-link active">
+      <span class="icon">📝</span><span>Request Budget</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_history' %}" class="nav-link">
+      <span class="icon">📜</span><span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Request Incremental Budget{% endblock %}
+
+{% block content %}
+<div class="request-container">
+  <div class="card">
+    <div class="card-header">
+      <h2>📝 Request Incremental Budget</h2>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{% url 'manager_request_budget' %}">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="department">Department</label>
+          <select id="department" name="department" class="form-control" required>
+            {% if my_department %}
+              <option value="{{ my_department.id }}">{{ my_department.name }}</option>
+            {% else %}
+              <option value="">-- Select Department --</option>
+              {% for dept in departments %}
+              <option value="{{ dept.id }}">{{ dept.name }}</option>
+              {% endfor %}
+            {% endif %}
+          </select>
+          <small class="help">If you’re assigned to a department, it’s pre-selected.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="amount">Increment Amount (₹)</label>
+          <input type="number" id="amount" name="amount" class="form-control" step="0.01" min="0" required placeholder="e.g., 25000.00">
+          <small class="help">This request goes to Admin for approval.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="reason">Reason</label>
+          <textarea id="reason" name="reason" class="form-control" rows="3" required placeholder="Explain why you need an increment"></textarea>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">📬 Submit Request</button>
+          <a href="{% url 'manager_dashboard' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+      </form>
+
+      {% if last_request %}
+      <div class="req-info">
+        <div>Last request: ₹{{ last_request.requested_amount|floatformat:2 }} on {{ last_request.requested_at|date:"M d, Y H:i" }}</div>
+        <div>Status:
+          {% if last_request.status == 'pending' %}
+            <span class="status-pill status-pending">Pending</span>
+          {% elif last_request.status == 'approved' %}
+            <span class="status-pill status-approved">Approved</span>
+          {% else %}
+            <span class="status-pill status-rejected">Rejected</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

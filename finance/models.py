@@ -124,6 +124,7 @@ class BudgetRequest(models.Model):
         ('pending', 'Pending'),
         ('approved', 'Approved'),
         ('rejected', 'Rejected'),
+        ('revised', 'Revised'), 
     ]
     
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='budget_requests')

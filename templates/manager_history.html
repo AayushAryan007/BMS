@@ -1,0 +1,104 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}History - Manager Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.history-container{max-width:1000px;margin:24px auto;padding:0 12px}
+.card{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.08);overflow:hidden}
+.card-header{padding:24px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}
+.card-header h2{margin:0;font-size:22px;font-weight:700}
+.card-body{padding:0}
+.table{width:100%;border-collapse:separate;border-spacing:0}
+.table thead th{background:#f5f7fb;color:#2c3e50;font-weight:700;text-align:left;padding:12px;border-bottom:2px solid #e9ecef}
+.table tbody td{padding:12px;border-bottom:1px solid #f0f2f5;font-size:14px;color:#2c3e50}
+.table tbody tr:hover{background:#fafbff}
+.status-pill{display:inline-block;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.status-pending{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+.status-approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+.status-rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+.status-revised{background:#d1ecf1;color:#0c5460;border:1px solid #bee5eb}
+.empty{padding:32px;text-align:center;color:#7f8c8d}
+.pagination{display:flex;gap:8px;justify-content:center;padding:16px}
+.page-btn{padding:8px 12px;border-radius:8px;border:1px solid #e0e0e0;background:#fff;cursor:pointer;text-decoration:none;color:#2c3e50}
+.page-btn.active{background:#667eea;color:#fff;border-color:#667eea}
+</style>
+{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li><a href="{% url 'manager_dashboard' %}" class="nav-link"><span class="icon">📊</span><span>Overview</span></a></li>
+  <li><a href="{% url 'view_components' %}" class="nav-link"><span class="icon">🧩</span><span>Components</span></a></li>
+  <li><a href="{% url 'manager_expenses' %}" class="nav-link"><span class="icon">💰</span><span>Expenses</span></a></li>
+  <li><a href="{% url 'manager_add_expense' %}" class="nav-link"><span class="icon">➕</span><span>Add Expense</span></a></li>
+  <li><a href="{% url 'manager_request_budget' %}" class="nav-link"><span class="icon">📝</span><span>Request Budget</span></a></li>
+  <li><a href="{% url 'manager_history' %}" class="nav-link active"><span class="icon">📜</span><span>History</span></a></li>
+</ul>
+{% endblock %}
+
+{% block page_title %}History{% endblock %}
+
+{% block content %}
+<div class="history-container">
+  <div class="card">
+    <div class="card-header">
+      <h2>📜 Your Budget Requests</h2>
+    </div>
+    <div class="card-body">
+      {% if requests %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Month</th>
+            <th>Amount (₹)</th>
+            <th>Status</th>
+            <th>Reason</th>
+            <th>Admin Notes</th>
+            <th>Requested At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in requests %}
+          <tr>
+            <td>{{ r.department.name }}</td>
+            <td>{{ r.month|date:"Y-m" }}</td>
+            <td>{{ r.requested_amount|floatformat:2 }}</td>
+            <td>
+  {% if r.status == 'pending' %}
+    <span class="status-pill status-pending">Pending</span>
+  {% elif r.status == 'approved' %}
+    <span class="status-pill status-approved">Approved</span>
+  {% elif r.status == 'revised' %}
+    <span class="status-pill status-revised">Revised</span>
+  {% else %}
+    <span class="status-pill status-rejected">Rejected</span>
+  {% endif %}
+</td>
+            <td>{{ r.reason|truncatechars:80 }}</td>
+            <td>{{ r.admin_notes|default:"—"|truncatechars:80 }}</td>
+            <td>{{ r.requested_at|date:"M d, Y H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if page_obj %}
+      <div class="pagination">
+        {% if page_obj.has_previous %}
+          <a class="page-btn" href="?page={{ page_obj.previous_page_number }}">&laquo; Prev</a>
+        {% endif %}
+        <span class="page-btn active">{{ page_obj.number }}</span>
+        {% if page_obj.has_next %}
+          <a class="page-btn" href="?page={{ page_obj.next_page_number }}">Next &raquo;</a>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% else %}
+        <div class="empty">No requests yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

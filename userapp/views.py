@@ -9,7 +9,15 @@ from django.core.exceptions import ValidationError
 from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal, InvalidOperation
+from django.contrib import messages
+from django.core.paginator import Paginator
 from django.utils import timezone
+from django.db.models import Q
+from finance.models import Budget  # if needed for context
+from finance.models import BudgetRequest  # model for requests (see below)
+from userapp.models import Department
+from django.core.paginator import Paginator
+from finance.models import BudgetRequest
 from .decorators import role_required
 from .models import Department, UserProfile
 from finance.models import Component, Budget, Expense, BudgetRequest
@@ -102,13 +110,11 @@ def login_redirect_view(request):
             return redirect('admin_dashboard')
         elif profile.role == 'manager':
             return redirect('manager_dashboard')
-        elif profile.role == 'accountant':
-            return redirect('accountant_dashboard')
         else:
             messages.error(request, 'Invalid role assigned to your account.')
             logout(request)
             return redirect('login')
-    except Exception as e:
+    except Exception:
         messages.error(request, 'No profile found for your account.')
         logout(request)
         return redirect('login')
@@ -571,44 +577,53 @@ def manager_request_budget(request):
         messages.error(request, 'You are not assigned to any department.')
         return redirect('manager_dashboard')
     
+    my_department = getattr(request.user.userprofile, 'department', None)
+    first_day_this_month = date.today().replace(day=1)
+
     if request.method == 'POST':
-        requested_amount = request.POST.get('requested_amount')
-        month = request.POST.get('month')
-        reason = request.POST.get('reason')
-        
+        department_id = request.POST.get('department')
+        amount_raw = request.POST.get('amount')
+        reason = request.POST.get('reason', '').strip()
+
+        if not (department_id and amount_raw and reason):
+            messages.error(request, 'All fields are required.')
+            return redirect('manager_request_budget')
+
         try:
+            amount = Decimal(amount_raw).quantize(Decimal('0.01'))
+            department = Department.objects.get(id=department_id)
+
             BudgetRequest.objects.create(
                 department=department,
-                requested_amount=requested_amount,
-                month=month,
+                requested_amount=amount,
+                month=first_day_this_month,  # DateField
                 reason=reason,
-                requested_by=request.user
+                requested_by=request.user,
+                status='pending',
             )
-            messages.success(request, f'Budget increment request of ₹{requested_amount} submitted successfully!')
-            return redirect('manager_dashboard')
+            messages.success(request, 'Budget increment request submitted to Admin.')
+            return redirect('manager_request_budget')
+
+        except Department.DoesNotExist:
+            messages.error(request, 'Invalid department.')
+        except InvalidOperation:
+            messages.error(request, 'Invalid amount format.')
         except Exception as e:
-            messages.error(request, f'Error submitting request: {str(e)}')
-    
-    # Get current month budget info
-    current_month = date.today().replace(day=1)
-    total_budget = Budget.get_total_budget_for_month(department, current_month)
-    total_expenses = Expense.get_total_expenses_for_month(department, current_month)
-    available_budget = total_budget - total_expenses
-    
-    # Get pending requests
-    pending_requests = BudgetRequest.objects.filter(department=department, status='pending')
-    
+            messages.error(request, f'Error submitting request: {e}')
+            return redirect('manager_request_budget')
+
+    last_request = None
+    if my_department:
+        last_request = BudgetRequest.objects.filter(
+            department=my_department, requested_by=request.user
+        ).order_by('-requested_at').first()
+
+    departments = Department.objects.all()
     context = {
-        'user': request.user,
-        'role': request.user.userprofile.role,
-        'department': department,
-        'total_budget': total_budget,
-        'total_expenses': total_expenses,
-        'available_budget': available_budget,
-        'pending_requests': pending_requests,
-        'current_month': current_month,
+        'my_department': my_department,
+        'departments': departments,
+        'last_request': last_request,
     }
-    
     return render(request, 'manager_request_budget.html', context)
 
 
@@ -732,69 +747,136 @@ def admin_requests(request):
     
     return render(request, 'admin_requests.html', context)
 
+@login_required
+@role_required(['admin'])
+def admin_budget_requests(request):
+    status = request.GET.get('status')
+    q = request.GET.get('q', '').strip()
+
+    qs = (BudgetRequest.objects
+          .select_related('department', 'requested_by')
+          .order_by('-requested_at'))  # FIX: was '-created_at'
+
+    if status in ('pending', 'approved', 'rejected'):
+        qs = qs.filter(status=status)
+    if q:
+        qs = qs.filter(
+            Q(department__name__icontains=q) |
+            Q(reason__icontains=q) |
+            Q(admin_notes__icontains=q) |
+            Q(requested_by__username__icontains=q)
+        )
+
+    page_obj = Paginator(qs, 12).get_page(request.GET.get('page'))
+    return render(request, 'admin_budget_requests.html', {
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+        'status_filter': status or '',
+        'q': q,
+    })
 
 @login_required
 @role_required(['admin'])
-def admin_approve_request(request, request_id):
-    """Admin approve budget request"""
-    
-    if request.method == 'POST':
-        try:
-            budget_request = BudgetRequest.objects.get(id=request_id)
-            admin_notes = request.POST.get('admin_notes', '')
-            
-            # Create budget increment
-            Budget.objects.create(
-                department=budget_request.department,
-                amount=budget_request.requested_amount,
-                budget_type='increment',
-                month=budget_request.month,
-                notes=f"Approved from request: {budget_request.reason}",
-                created_by=request.user
-            )
-            
-            # Update request status
-            budget_request.status = 'approved'
-            budget_request.reviewed_by = request.user
-            budget_request.reviewed_at = date.today()
-            budget_request.admin_notes = admin_notes
-            budget_request.save()
-            
-            messages.success(request, f'Budget request approved and ₹{budget_request.requested_amount} added to {budget_request.department.name}!')
-            
-        except BudgetRequest.DoesNotExist:
-            messages.error(request, 'Budget request not found.')
-        except Exception as e:
-            messages.error(request, f'Error approving request: {str(e)}')
-    
-    return redirect('admin_requests')
+def admin_approve_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+    try:
+        month_key = r.month.strftime('%Y-%m')
+
+        # Upsert the single increment row for (dept, month)
+        inc_obj, created = Budget.objects.get_or_create(
+            department=r.department,
+            budget_type='increment',
+            month=month_key,
+            defaults={'amount': Decimal('0.00')}
+        )
+        inc_obj.amount = (inc_obj.amount + r.requested_amount).quantize(Decimal('0.01'))
+        inc_obj.save()
+
+        r.status = 'approved'
+        r.reviewed_by = request.user
+        r.reviewed_at = timezone.now()
+        r.admin_notes = (r.admin_notes or '') + f"\nApproved +₹{r.requested_amount} on {timezone.now():%Y-%m-%d %H:%M}"
+        r.save()
+        messages.success(request, 'Request approved and increment applied.')
+    except Exception as e:
+        messages.error(request, f'Failed to approve: {e}')
+    return redirect('admin_budget_requests')
 
 
 @login_required
 @role_required(['admin'])
-def admin_reject_request(request, request_id):
-    """Admin reject budget request"""
-    
-    if request.method == 'POST':
-        try:
-            budget_request = BudgetRequest.objects.get(id=request_id)
-            admin_notes = request.POST.get('admin_notes', '')
-            
-            # Update request status
-            budget_request.status = 'rejected'
-            budget_request.reviewed_by = request.user
-            budget_request.reviewed_at = date.today()
-            budget_request.admin_notes = admin_notes
-            budget_request.save()
-            
-            messages.success(request, f'Budget request rejected.')
-            
-        except BudgetRequest.DoesNotExist:
-            messages.error(request, 'Budget request not found.')
-        except Exception as e:
-            messages.error(request, f'Error rejecting request: {str(e)}')
-    
-    return redirect('admin_requests')
+def admin_reject_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+
+    note = request.POST.get('note', '').strip()
+    r.status = 'rejected'
+    r.reviewed_by = request.user
+    r.reviewed_at = timezone.now()
+    if note:
+        r.admin_notes = (r.admin_notes or '') + f"\nRejected: {note}"
+    r.save()
+    messages.success(request, 'Request rejected.')
+    return redirect('admin_budget_requests')
+
+@login_required
+@role_required(['admin'])
+def admin_revise_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+
+    new_amount_raw = request.POST.get('new_amount')
+    note = request.POST.get('note', '').strip()
+    if not new_amount_raw:
+        messages.error(request, 'New amount is required.')
+        return redirect('admin_budget_requests')
+
+    try:
+        new_amount = Decimal(new_amount_raw).quantize(Decimal('0.01'))
+        month_key = r.month.strftime('%Y-%m')
+
+        # Set/overwrite the increment for this dept+month
+        inc_obj, _ = Budget.objects.get_or_create(
+            department=r.department,
+            budget_type='increment',
+            month=month_key,
+            defaults={'amount': Decimal('0.00')}
+        )
+        inc_obj.amount = new_amount
+        inc_obj.save()
+
+        # Mark the request as revised (not rejected)
+        r.status = 'revised'
+        r.reviewed_by = request.user
+        r.reviewed_at = timezone.now()
+        r.admin_notes = (r.admin_notes or '') + f"\nRevised to ₹{new_amount}" + (f". {note}" if note else "")
+        r.save()
+
+        messages.success(request, 'Request revised and budget set to revised amount.')
+    except InvalidOperation:
+        messages.error(request, 'Invalid amount format.')
+    except Exception as e:
+        messages.error(request, f'Failed to revise: {e}')
+    return redirect('admin_budget_requests')
+
+@login_required
+@role_required(['manager'])
+def manager_history(request):
+    qs = BudgetRequest.objects.filter(requested_by=request.user).order_by('-requested_at')
+    paginator = Paginator(qs, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    return render(request, 'manager_history.html', {
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+    })
 
 def logout_view(request):
     """Logout user"""
@@ -1403,128 +1485,1042 @@ def admin_delete_budget(request, budget_id):
 @role_required(['admin'])
 def admin_budget_requests(request):
     """Admin view all budget requests"""
-    pending_requests = BudgetRequest.objects.filter(status='pending').select_related(
-        'department', 'requested_by'
-    ).order_by('-created_at')
-    
-    all_requests = BudgetRequest.objects.select_related(
-        'department', 'requested_by', 'reviewed_by'
-    ).order_by('-created_at')
-    
-    context = {
-        'user': request.user,
-        'role': request.user.userprofile.role,
-        'pending_requests': pending_requests,
-        'all_requests': all_requests,
-    }
-    
-    return render(request, 'admin_budget_requests.html', context)
+    status = request.GET.get('status')
+    q = request.GET.get('q', '').strip()
+
+    qs = (BudgetRequest.objects
+          .select_related('department', 'requested_by')
+          .order_by('-requested_at'))  # FIX: was '-created_at'
+
+    if status in ('pending', 'approved', 'rejected'):
+        qs = qs.filter(status=status)
+    if q:
+        qs = qs.filter(
+            Q(department__name__icontains=q) |
+            Q(reason__icontains=q) |
+            Q(admin_notes__icontains=q) |
+            Q(requested_by__username__icontains=q)
+        )
+
+    page_obj = Paginator(qs, 12).get_page(request.GET.get('page'))
+    return render(request, 'admin_budget_requests.html', {
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+        'status_filter': status or '',
+        'q': q,
+    })
 
 
 @login_required
 @role_required(['admin'])
 def admin_approve_budget_request(request, request_id):
-    """Admin approve budget request"""
-    if request.method != 'POST':
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
         return redirect('admin_budget_requests')
-    
     try:
-        budget_request = BudgetRequest.objects.get(id=request_id)
-        admin_notes = request.POST.get('admin_notes', '').strip()
-        
-        Budget.objects.create(
-            department=budget_request.department,
-            amount=budget_request.requested_amount,
+        month_key = r.month.strftime('%Y-%m')
+
+        # Upsert the single increment row for (dept, month)
+        inc_obj, created = Budget.objects.get_or_create(
+            department=r.department,
             budget_type='increment',
-            month=budget_request.month,
-            notes=f"Approved from request: {budget_request.reason}",
-            created_by=request.user
+            month=month_key,
+            defaults={'amount': Decimal('0.00')}
         )
-        
-        budget_request.status = 'approved'
-        budget_request.reviewed_by = request.user
-        budget_request.reviewed_at = date.today()
-        budget_request.admin_notes = admin_notes
-        budget_request.save()
-        
-        messages.success(request, f'Budget request approved and ₹{budget_request.requested_amount} added!')
-    except BudgetRequest.DoesNotExist:
-        messages.error(request, 'Budget request not found.')
+        inc_obj.amount = (inc_obj.amount + r.requested_amount).quantize(Decimal('0.01'))
+        inc_obj.save()
+
+        r.status = 'approved'
+        r.reviewed_by = request.user
+        r.reviewed_at = timezone.now()
+        r.admin_notes = (r.admin_notes or '') + f"\nApproved +₹{r.requested_amount} on {timezone.now():%Y-%m-%d %H:%M}"
+        r.save()
+        messages.success(request, 'Request approved and increment applied.')
     except Exception as e:
-        messages.error(request, f'Error approving request: {str(e)}')
-    
+        messages.error(request, f'Failed to approve: {e}')
     return redirect('admin_budget_requests')
 
 
 @login_required
 @role_required(['admin'])
 def admin_reject_budget_request(request, request_id):
-    """Admin reject budget request"""
-    if request.method != 'POST':
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
         return redirect('admin_budget_requests')
-    
+
+    note = request.POST.get('note', '').strip()
+    r.status = 'rejected'
+    r.reviewed_by = request.user
+    r.reviewed_at = timezone.now()
+    if note:
+        r.admin_notes = (r.admin_notes or '') + f"\nRejected: {note}"
+    r.save()
+    messages.success(request, 'Request rejected.')
+    return redirect('admin_budget_requests')
+
+@login_required
+@role_required(['admin'])
+def admin_revise_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+
+    new_amount_raw = request.POST.get('new_amount')
+    note = request.POST.get('note', '').strip()
+    if not new_amount_raw:
+        messages.error(request, 'New amount is required.')
+        return redirect('admin_budget_requests')
+
     try:
-        budget_request = BudgetRequest.objects.get(id=request_id)
-        admin_notes = request.POST.get('admin_notes', '').strip()
-        
-        budget_request.status = 'rejected'
-        budget_request.reviewed_by = request.user
-        budget_request.reviewed_at = date.today()
-        budget_request.admin_notes = admin_notes
-        budget_request.save()
-        
-        messages.success(request, 'Budget request rejected.')
-    except BudgetRequest.DoesNotExist:
-        messages.error(request, 'Budget request not found.')
+        new_amount = Decimal(new_amount_raw).quantize(Decimal('0.01'))
+        month_key = r.month.strftime('%Y-%m')
+
+        # Set/overwrite the increment for this dept+month
+        inc_obj, _ = Budget.objects.get_or_create(
+            department=r.department,
+            budget_type='increment',
+            month=month_key,
+            defaults={'amount': Decimal('0.00')}
+        )
+        inc_obj.amount = new_amount
+        inc_obj.save()
+
+        # Mark the request as revised (not rejected)
+        r.status = 'revised'
+        r.reviewed_by = request.user
+        r.reviewed_at = timezone.now()
+        r.admin_notes = (r.admin_notes or '') + f"\nRevised to ₹{new_amount}" + (f". {note}" if note else "")
+        r.save()
+
+        messages.success(request, 'Request revised and budget set to revised amount.')
+    except InvalidOperation:
+        messages.error(request, 'Invalid amount format.')
     except Exception as e:
-        messages.error(request, f'Error rejecting request: {str(e)}')
+        messages.error(request, f'Failed to revise: {e}')
+    return redirect('admin_budget_requests')
+
+@login_required
+@role_required(['manager'])
+def manager_history(request):
+    qs = BudgetRequest.objects.filter(requested_by=request.user).order_by('-requested_at')
+    paginator = Paginator(qs, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    return render(request, 'manager_history.html', {
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+    })
+
+def logout_view(request):
+    """Logout user"""
+    logout(request)
+    messages.success(request, 'You have been logged out successfully.')
+    return redirect('login')
+
+@login_required
+@role_required(['manager'])
+def manager_edit_component(request, component_id):
+    """Edit component - only accessible by manager role"""
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
     
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the component and ensure it belongs to manager's department
+    component = get_object_or_404(Component, id=component_id, department=department)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        
+        if not name:
+            messages.error(request, "Component name is required.")
+        else:
+            # Check if another component with same name exists (excluding current component)
+            if Component.objects.filter(department=department, name=name).exclude(id=component_id).exists():
+                messages.error(request, f"A component with name '{name}' already exists in your department.")
+            else:
+                component.name = name
+                component.save()
+                messages.success(request, f"Component '{name}' updated successfully!")
+                return redirect('manager_components')
+    
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'department': department,
+        'component': component,
+    }
+    
+    return render(request, 'manager_edit_component.html', context)
+
+
+@login_required
+@role_required(['manager'])
+def manager_delete_component(request, component_id):
+    """Delete component - only accessible by manager role"""
+    if request.method != 'POST':
+        return redirect('manager_components')
+    
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the component and ensure it belongs to manager's department
+    component = get_object_or_404(Component, id=component_id, department=department)
+    
+    # Check if component has any expenses
+    if component.expenses.exists():
+        messages.error(request, f"Cannot delete component '{component.name}' because it has associated expenses.")
+    else:
+        component_name = component.name
+        component.delete()
+        messages.success(request, f"Component '{component_name}' deleted successfully!")
+    
+    return redirect('manager_components')
+
+
+@login_required
+@role_required(['manager'])
+def manager_edit_expense(request, expense_id):
+    """Edit expense - only accessible by manager role"""
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the expense and ensure it belongs to manager's department
+    expense = get_object_or_404(Expense, id=expense_id, component__department=department)
+    
+    # Check if expense is already approved
+    if expense.status == 'approved':
+        messages.error(request, "Cannot edit an approved expense.")
+        return redirect('manager_expenses')
+    
+    if request.method == 'POST':
+        component_id = request.POST.get('component')
+        amount = request.POST.get('amount')
+        description = request.POST.get('description', '').strip()
+        expense_date = request.POST.get('expense_date')
+        
+        if not all([component_id, amount, expense_date]):
+            messages.error(request, "All required fields must be filled.")
+        else:
+            try:
+                component = Component.objects.get(id=component_id, department=department)
+                amount = Decimal(amount)
+                
+                if amount <= 0:
+                    messages.error(request, "Amount must be greater than 0.")
+                else:
+                    # Update old component amount
+                    old_component = expense.component
+                    old_component.amount -= expense.amount
+                    old_component.save()
+                    
+                    # Update expense
+                    expense.component = component
+                    expense.amount = amount
+                    expense.description = description
+                    expense.expense_date = expense_date
+                    expense.save()
+                    
+                    # Update new component amount
+                    component.amount += amount
+                    component.save()
+                    
+                    messages.success(request, "Expense updated successfully!")
+                    return redirect('manager_expenses')
+            except Component.DoesNotExist:
+                messages.error(request, "Invalid component selected.")
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Invalid amount format.")
+    
+    components = Component.objects.filter(department=department)
+    
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'department': department,
+        'expense': expense,
+        'components': components,
+    }
+    
+    return render(request, 'manager_edit_expense.html', context)
+
+
+@login_required
+@role_required(['manager'])
+def manager_delete_expense(request, expense_id):
+    """Delete expense - only accessible by manager role"""
+    if request.method != 'POST':
+        return redirect('manager_expenses')
+    
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the expense and ensure it belongs to manager's department
+    expense = get_object_or_404(Expense, id=expense_id, component__department=department)
+    
+    # Check if expense is already approved
+    if expense.status == 'approved':
+        messages.error(request, "Cannot delete an approved expense.")
+    else:
+        # Update component amount
+        component = expense.component
+        component.amount -= expense.amount
+        component.save()
+        
+        expense.delete()
+        messages.success(request, "Expense deleted successfully!")
+    
+    return redirect('manager_expenses')
+
+
+# Admin Department Views
+@login_required
+@role_required(['admin'])
+def admin_departments(request):
+    """Admin view all departments"""
+    departments = Department.objects.all().order_by('-created_at')
+    
+    # Add managers to each department
+    for dept in departments:
+        dept.assigned_managers = dept.get_managers()
+    
+    context = {
+        'departments': departments,
+    }
+    
+    return render(request, 'admin_departments.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_add_department(request):
+    """Admin add new department"""
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        code = request.POST.get('code', '').strip()
+        description = request.POST.get('description', '').strip()
+        selected_managers = request.POST.getlist('managers')
+        
+        if not name:
+            messages.error(request, 'Department name is required.')
+        else:
+            try:
+                # Create department
+                department = Department.objects.create(
+                    name=name,
+                    code=code if code else None,
+                    description=description if description else None
+                )
+                
+                # Assign selected managers to this department
+                if selected_managers:
+                    for manager_id in selected_managers:
+                        try:
+                            user = User.objects.get(id=manager_id)
+                            profile = user.userprofile
+                            if profile.role == 'manager':
+                                profile.department = department
+                                profile.save()
+                        except (User.DoesNotExist, UserProfile.DoesNotExist):
+                            pass
+                
+                messages.success(request, f'Department "{name}" created successfully!')
+                return redirect('admin_departments')
+                
+            except Exception as e:
+                messages.error(request, f'Error creating department: {str(e)}')
+    
+    # Get all managers with their department info
+    manager_users = User.objects.filter(userprofile__role='manager').select_related('userprofile__department')
+    
+    context = {
+        'managers': manager_users,
+    }
+    
+    return render(request, 'admin_add_department.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_edit_department(request, department_id):
+    """Admin edit department"""
+    department = get_object_or_404(Department, id=department_id)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        code = request.POST.get('code', '').strip()
+        description = request.POST.get('description', '').strip()
+        selected_managers = request.POST.getlist('managers')
+        
+        if not name:
+            messages.error(request, 'Department name is required.')
+        else:
+            try:
+                # Update department info
+                department.name = name
+                department.code = code if code else None
+                department.description = description if description else None
+                department.save()
+                
+                # First, unassign all current managers from this department
+                UserProfile.objects.filter(department=department, role='manager').update(department=None)
+                
+                # Then assign selected managers
+                if selected_managers:
+                    for manager_id in selected_managers:
+                        try:
+                            user = User.objects.get(id=manager_id)
+                            profile = user.userprofile
+                            if profile.role == 'manager' and (not profile.department or profile.department.id == department.id):
+                                profile.department = department
+                                profile.save()
+                        except (User.DoesNotExist, UserProfile.DoesNotExist):
+                            pass
+                
+                messages.success(request, f'Department "{name}" updated successfully!')
+                return redirect('admin_departments')
+                
+            except Exception as e:
+                messages.error(request, f'Error updating department: {str(e)}')
+    
+    # Get all managers with their department info
+    manager_users = User.objects.filter(userprofile__role='manager').select_related('userprofile__department')
+    
+    context = {
+        'department': department,
+        'managers': manager_users,
+    }
+    
+    return render(request, 'admin_edit_department.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_delete_department(request, department_id):
+    """Admin delete department"""
+    if request.method != 'POST':
+        return redirect('admin_departments')
+    
+    department = get_object_or_404(Department, id=department_id)
+    
+    if department.userprofile_set.exists():
+        messages.error(request, f'Cannot delete department "{department.name}" because it has assigned users.')
+    elif department.components.exists():
+        messages.error(request, f'Cannot delete department "{department.name}" because it has components.')
+    else:
+        department_name = department.name
+        department.delete()
+        messages.success(request, f'Department "{department_name}" deleted successfully!')
+    
+    return redirect('admin_departments')
+
+
+# Admin User Views
+@login_required
+@role_required(['admin'])
+def admin_users(request):
+    """Admin view all users"""
+    users = User.objects.select_related('userprofile__department').all()
+    
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'users': users,
+    }
+    
+    return render(request, 'admin_users.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_add_user(request):
+    """Admin add new user"""
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password')
+        confirm_password = request.POST.get('confirm_password')
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        user_type = request.POST.get('user_type')
+        department_id = request.POST.get('department')
+        
+        # Validation - only username, password, and user_type are required
+        if not username:
+            messages.error(request, 'Username is required.')
+        elif not password:
+            messages.error(request, 'Password is required.')
+        elif not confirm_password:
+            messages.error(request, 'Please confirm your password.')
+        elif password != confirm_password:
+            messages.error(request, 'Passwords do not match.')
+        elif len(password) < 6:
+            messages.error(request, 'Password must be at least 6 characters long.')
+        elif not user_type:
+            messages.error(request, 'User type is required.')
+        elif User.objects.filter(username=username).exists():
+            messages.error(request, f'Username "{username}" already exists.')
+        elif email and User.objects.filter(email=email).exists():
+            messages.error(request, f'Email "{email}" already registered.')
+        else:
+            try:
+                # Create user with optional email
+                user = User.objects.create_user(
+                    username=username,
+                    email=email if email else '',  # Empty string if no email
+                    password=password,
+                    first_name=first_name,
+                    last_name=last_name
+                )
+                
+                # Get department if provided
+                department = None
+                if department_id:
+                    try:
+                        department = Department.objects.get(id=department_id)
+                    except Department.DoesNotExist:
+                        messages.error(request, 'Invalid department selected.')
+                        user.delete()  # Rollback user creation
+                        return render(request, 'admin_add_user.html', {
+                            'user': request.user,
+                            'role': request.user.userprofile.role,
+                            'departments': Department.objects.all(),
+                        })
+                
+                # Create user profile
+                UserProfile.objects.create(
+                    user=user,
+                    role=user_type,
+                    department=department
+                )
+                
+                messages.success(request, f'User "{username}" created successfully!')
+                return redirect('admin_users')
+                
+            except Exception as e:
+                messages.error(request, f'Error creating user: {str(e)}')
+    
+    departments = Department.objects.all()
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'departments': departments,
+    }
+    
+    return render(request, 'admin_add_user.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_edit_user(request, user_id):
+    """Admin edit user"""
+    edit_user = get_object_or_404(User, id=user_id)
+    
+    if request.method == 'POST':
+        email = request.POST.get('email', '').strip()
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        role = request.POST.get('role')
+        department_id = request.POST.get('department')
+        password = request.POST.get('password', '').strip()
+        
+        if not all([email, role]):
+            messages.error(request, 'Email and role are required.')
+        elif User.objects.filter(email=email).exclude(id=user_id).exists():
+            messages.error(request, f'Email "{email}" already registered.')
+        else:
+            try:
+                edit_user.email = email
+                edit_user.first_name = first_name
+                edit_user.last_name = last_name
+                
+                if password:
+                    edit_user.set_password(password)
+                
+                edit_user.save()
+                
+                profile = edit_user.userprofile
+                profile.role = role
+                
+                if department_id:
+                    profile.department = Department.objects.get(id=department_id)
+                else:
+                    profile.department = None
+                
+                profile.save()
+                
+                messages.success(request, f'User "{edit_user.username}" updated successfully!')
+                return redirect('admin_users')
+            except Department.DoesNotExist:
+                messages.error(request, 'Invalid department selected.')
+            except Exception as e:
+                messages.error(request, f'Error updating user: {str(e)}')
+    
+    departments = Department.objects.all()
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'edit_user': edit_user,
+        'departments': departments,
+    }
+    
+    return render(request, 'admin_edit_user.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_delete_user(request, user_id):
+    """Admin delete user"""
+    if request.method != 'POST':
+        return redirect('admin_users')
+    
+    delete_user = get_object_or_404(User, id=user_id)
+    
+    if delete_user == request.user:
+        messages.error(request, 'You cannot delete your own account.')
+    else:
+        username = delete_user.username
+        delete_user.delete()
+        messages.success(request, f'User "{username}" deleted successfully!')
+    
+    return redirect('admin_users')
+
+
+# Admin Budget Views
+@login_required
+@role_required(['admin'])
+def admin_budgets(request):
+    """Admin view all budgets"""
+    budgets = Budget.objects.select_related('department', 'created_by').order_by('-month', '-created_at')
+    departments = Department.objects.all()
+    
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'budgets': budgets,
+        'departments': departments,
+    }
+    
+    return render(request, 'admin_budgets.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_add_budget(request):
+    """Admin add new budget"""
+    if request.method == 'POST':
+        department_id = request.POST.get('department')
+        amount = request.POST.get('amount')
+        budget_type = request.POST.get('budget_type')
+        month = request.POST.get('month')
+        notes = request.POST.get('notes', '').strip()
+        
+        if not all([department_id, amount, budget_type, month]):
+            messages.error(request, 'All required fields must be filled.')
+        else:
+            try:
+                department = Department.objects.get(id=department_id)
+                month_date = date.fromisoformat(month + '-01')
+                
+                Budget.objects.create(
+                    department=department,
+                    amount=Decimal(amount),
+                    budget_type=budget_type,
+                    month=month_date,
+                    notes=notes,
+                    created_by=request.user
+                )
+                
+                messages.success(request, f'Budget of ₹{amount} created successfully for {department.name}!')
+                return redirect('admin_budgets')
+            except Department.DoesNotExist:
+                messages.error(request, 'Invalid department selected.')
+            except Exception as e:
+                messages.error(request, f'Error creating budget: {str(e)}')
+    
+    departments = Department.objects.all()
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'departments': departments,
+        'current_month': date.today().strftime('%Y-%m'),
+    }
+    
+    return render(request, 'admin_add_budget.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_edit_budget(request, budget_id):
+    """Admin edit budget"""
+    budget = get_object_or_404(Budget, id=budget_id)
+    
+    if request.method == 'POST':
+        amount = request.POST.get('amount')
+        budget_type = request.POST.get('budget_type')
+        month = request.POST.get('month')
+        notes = request.POST.get('notes', '').strip()
+        
+        if not all([amount, budget_type, month]):
+            messages.error(request, 'All required fields must be filled.')
+        else:
+            try:
+                budget.amount = Decimal(amount)
+                budget.budget_type = budget_type
+                budget.month = date.fromisoformat(month + '-01')
+                budget.notes = notes
+                budget.save()
+                
+                messages.success(request, 'Budget updated successfully!')
+                return redirect('admin_budgets')
+            except Exception as e:
+                messages.error(request, f'Error updating budget: {str(e)}')
+    
+    context = {
+        'user': request.user,
+        'role': request.user.userprofile.role,
+        'budget': budget,
+    }
+    
+    return render(request, 'admin_edit_budget.html', context)
+
+
+@login_required
+@role_required(['admin'])
+def admin_delete_budget(request, budget_id):
+    """Admin delete budget"""
+    if request.method != 'POST':
+        return redirect('admin_budgets')
+    
+    budget = get_object_or_404(Budget, id=budget_id)
+    budget.delete()
+    messages.success(request, 'Budget deleted successfully!')
+    
+    return redirect('admin_budgets')
+
+
+# Admin Budget Request Views
+@login_required
+@role_required(['admin'])
+def admin_budget_requests(request):
+    """Admin view all budget requests"""
+    status = request.GET.get('status')
+    q = request.GET.get('q', '').strip()
+
+    qs = (BudgetRequest.objects
+          .select_related('department', 'requested_by')
+          .order_by('-requested_at'))  # FIX: was '-created_at'
+
+    if status in ('pending', 'approved', 'rejected'):
+        qs = qs.filter(status=status)
+    if q:
+        qs = qs.filter(
+            Q(department__name__icontains=q) |
+            Q(reason__icontains=q) |
+            Q(admin_notes__icontains=q) |
+            Q(requested_by__username__icontains=q)
+        )
+
+    page_obj = Paginator(qs, 12).get_page(request.GET.get('page'))
+    return render(request, 'admin_budget_requests.html', {
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+        'status_filter': status or '',
+        'q': q,
+    })
+
+
+@login_required
+@role_required(['admin'])
+def admin_approve_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+    try:
+        month_key = r.month.strftime('%Y-%m')
+
+        # Upsert the single increment row for (dept, month)
+        inc_obj, created = Budget.objects.get_or_create(
+            department=r.department,
+            budget_type='increment',
+            month=month_key,
+            defaults={'amount': Decimal('0.00')}
+        )
+        inc_obj.amount = (inc_obj.amount + r.requested_amount).quantize(Decimal('0.01'))
+        inc_obj.save()
+
+        r.status = 'approved'
+        r.reviewed_by = request.user
+        r.reviewed_at = timezone.now()
+        r.admin_notes = (r.admin_notes or '') + f"\nApproved +₹{r.requested_amount} on {timezone.now():%Y-%m-%d %H:%M}"
+        r.save()
+        messages.success(request, 'Request approved and increment applied.')
+    except Exception as e:
+        messages.error(request, f'Failed to approve: {e}')
     return redirect('admin_budget_requests')
 
 
-# Accountant Views
 @login_required
-@role_required(['accountant'])
-def accountant_dashboard(request):
-    """Accountant dashboard"""
+@role_required(['admin'])
+def admin_reject_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+
+    note = request.POST.get('note', '').strip()
+    r.status = 'rejected'
+    r.reviewed_by = request.user
+    r.reviewed_at = timezone.now()
+    if note:
+        r.admin_notes = (r.admin_notes or '') + f"\nRejected: {note}"
+    r.save()
+    messages.success(request, 'Request rejected.')
+    return redirect('admin_budget_requests')
+
+@login_required
+@role_required(['admin'])
+def admin_revise_budget_request(request, request_id):
+    r = get_object_or_404(BudgetRequest, id=request_id)
+    if r.status != 'pending':
+        messages.error(request, 'Request is not pending.')
+        return redirect('admin_budget_requests')
+
+    new_amount_raw = request.POST.get('new_amount')
+    note = request.POST.get('note', '').strip()
+    if not new_amount_raw:
+        messages.error(request, 'New amount is required.')
+        return redirect('admin_budget_requests')
+
+    try:
+        new_amount = Decimal(new_amount_raw).quantize(Decimal('0.01'))
+        month_key = r.month.strftime('%Y-%m')
+
+        # Set/overwrite the increment for this dept+month
+        inc_obj, _ = Budget.objects.get_or_create(
+            department=r.department,
+            budget_type='increment',
+            month=month_key,
+            defaults={'amount': Decimal('0.00')}
+        )
+        inc_obj.amount = new_amount
+        inc_obj.save()
+
+        # Mark the request as revised (not rejected)
+        r.status = 'revised'
+        r.reviewed_by = request.user
+        r.reviewed_at = timezone.now()
+        r.admin_notes = (r.admin_notes or '') + f"\nRevised to ₹{new_amount}" + (f". {note}" if note else "")
+        r.save()
+
+        messages.success(request, 'Request revised and budget set to revised amount.')
+    except InvalidOperation:
+        messages.error(request, 'Invalid amount format.')
+    except Exception as e:
+        messages.error(request, f'Failed to revise: {e}')
+    return redirect('admin_budget_requests')
+
+@login_required
+@role_required(['manager'])
+def manager_history(request):
+    qs = BudgetRequest.objects.filter(requested_by=request.user).order_by('-requested_at')
+    paginator = Paginator(qs, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    return render(request, 'manager_history.html', {
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+    })
+
+def logout_view(request):
+    """Logout user"""
+    logout(request)
+    messages.success(request, 'You have been logged out successfully.')
+    return redirect('login')
+
+@login_required
+@role_required(['manager'])
+def manager_edit_component(request, component_id):
+    """Edit component - only accessible by manager role"""
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the component and ensure it belongs to manager's department
+    component = get_object_or_404(Component, id=component_id, department=department)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        
+        if not name:
+            messages.error(request, "Component name is required.")
+        else:
+            # Check if another component with same name exists (excluding current component)
+            if Component.objects.filter(department=department, name=name).exclude(id=component_id).exists():
+                messages.error(request, f"A component with name '{name}' already exists in your department.")
+            else:
+                component.name = name
+                component.save()
+                messages.success(request, f"Component '{name}' updated successfully!")
+                return redirect('manager_components')
+    
     context = {
         'user': request.user,
         'role': request.user.userprofile.role,
+        'department': department,
+        'component': component,
     }
-    return render(request, 'accountant_dashboard.html', context)
+    
+    return render(request, 'manager_edit_component.html', context)
 
 
 @login_required
-@role_required(['accountant'])
-def accountant_expenses(request):
-    """Accountant view expenses"""
+@role_required(['manager'])
+def manager_delete_component(request, component_id):
+    """Delete component - only accessible by manager role"""
+    if request.method != 'POST':
+        return redirect('manager_components')
+    
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the component and ensure it belongs to manager's department
+    component = get_object_or_404(Component, id=component_id, department=department)
+    
+    # Check if component has any expenses
+    if component.expenses.exists():
+        messages.error(request, f"Cannot delete component '{component.name}' because it has associated expenses.")
+    else:
+        component_name = component.name
+        component.delete()
+        messages.success(request, f"Component '{component_name}' deleted successfully!")
+    
+    return redirect('manager_components')
+
+
+@login_required
+@role_required(['manager'])
+def manager_edit_expense(request, expense_id):
+    """Edit expense - only accessible by manager role"""
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the expense and ensure it belongs to manager's department
+    expense = get_object_or_404(Expense, id=expense_id, component__department=department)
+    
+    # Check if expense is already approved
+    if expense.status == 'approved':
+        messages.error(request, "Cannot edit an approved expense.")
+        return redirect('manager_expenses')
+    
+    if request.method == 'POST':
+        component_id = request.POST.get('component')
+        amount = request.POST.get('amount')
+        description = request.POST.get('description', '').strip()
+        expense_date = request.POST.get('expense_date')
+        
+        if not all([component_id, amount, expense_date]):
+            messages.error(request, "All required fields must be filled.")
+        else:
+            try:
+                component = Component.objects.get(id=component_id, department=department)
+                amount = Decimal(amount)
+                
+                if amount <= 0:
+                    messages.error(request, "Amount must be greater than 0.")
+                else:
+                    # Update old component amount
+                    old_component = expense.component
+                    old_component.amount -= expense.amount
+                    old_component.save()
+                    
+                    # Update expense
+                    expense.component = component
+                    expense.amount = amount
+                    expense.description = description
+                    expense.expense_date = expense_date
+                    expense.save()
+                    
+                    # Update new component amount
+                    component.amount += amount
+                    component.save()
+                    
+                    messages.success(request, "Expense updated successfully!")
+                    return redirect('manager_expenses')
+            except Component.DoesNotExist:
+                messages.error(request, "Invalid component selected.")
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Invalid amount format.")
+    
+    components = Component.objects.filter(department=department)
+    
     context = {
         'user': request.user,
         'role': request.user.userprofile.role,
+        'department': department,
+        'expense': expense,
+        'components': components,
     }
-    return render(request, 'accountant_expenses.html', context)
+    
+    return render(request, 'manager_edit_expense.html', context)
 
 
 @login_required
-@role_required(['accountant'])
-def accountant_approve_expense(request, expense_id):
-    """Accountant approve expense"""
-    return redirect('accountant_expenses')
-
-
-@login_required
-@role_required(['accountant'])
-def accountant_reject_expense(request, expense_id):
-    """Accountant reject expense"""
-    return redirect('accountant_expenses')
-
-
-@login_required
-@role_required(['accountant'])
-def accountant_reports(request):
-    """Accountant view reports"""
-    context = {
-        'user': request.user,
-        'role': request.user.userprofile.role,
-    }
-    return render(request, 'accountant_reports.html', context)
+@role_required(['manager'])
+def manager_delete_expense(request, expense_id):
+    """Delete expense - only accessible by manager role"""
+    if request.method != 'POST':
+        return redirect('manager_expenses')
+    
+    manager_profile = request.user.userprofile
+    department = manager_profile.department
+    
+    if not department:
+        messages.error(request, "You are not assigned to any department.")
+        return redirect('manager_dashboard')
+    
+    # Get the expense and ensure it belongs to manager's department
+    expense = get_object_or_404(Expense, id=expense_id, component__department=department)
+    
+    # Check if expense is already approved
+    if expense.status == 'approved':
+        messages.error(request, "Cannot delete an approved expense.")
+    else:
+        # Update component amount
+        component = expense.component
+        component.amount -= expense.amount
+        component.save()
+        
+        expense.delete()
+        messages.success(request, "Expense deleted successfully!")
+    
+    return redirect('manager_expenses')
