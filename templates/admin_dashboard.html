@@ -1,0 +1,87 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'admin_dashboard' %}" class="nav-link active" data-page="overview">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'all_entities' %}" class="nav-link" data-page="all-entities">
+      <span class="icon">📋</span>
+      <span>All Entities</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="requests">
+      <span class="icon">📬</span>
+      <span>Requests</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="history">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-content" id="content-area">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon">📋</div>
+      <div class="stat-details">
+        <h3>Total Entities</h3>
+        <p class="stat-number">150</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">👥</div>
+      <div class="stat-details">
+        <h3>Total Users</h3>
+        <p class="stat-number">85</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📬</div>
+      <div class="stat-details">
+        <h3>Pending Requests</h3>
+        <p class="stat-number">24</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">✅</div>
+      <div class="stat-details">
+        <h3>Approved Today</h3>
+        <p class="stat-number">12</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="recent-activity">
+    <h2>Recent Activity</h2>
+    <div class="activity-list">
+      <div class="activity-item">
+        <span class="activity-time">2 hours ago</span>
+        <span class="activity-text">New entity created by Manager</span>
+      </div>
+      <div class="activity-item">
+        <span class="activity-time">5 hours ago</span>
+        <span class="activity-text">Request approved: Entity #145</span>
+      </div>
+      <div class="activity-item">
+        <span class="activity-time">1 day ago</span>
+        <span class="activity-text">New user registered: John Smith</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

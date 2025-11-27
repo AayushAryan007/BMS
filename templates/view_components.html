@@ -1,0 +1,116 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}All Components - Admin Dashboard{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'admin_dashboard' %}" class="nav-link" data-page="overview">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'all_entities' %}" class="nav-link active" data-page="all-entities">
+      <span class="icon">📋</span>
+      <span>All Entities</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="requests">
+      <span class="icon">📬</span>
+      <span>Requests</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="history">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}All Components{% endblock %}
+
+{% block content %}
+<div class="components-container">
+  <div class="page-header">
+    <h1>All Components by Department</h1>
+    <a href="{% url 'add_component' %}" class="btn btn-primary">
+      <span class="icon">➕</span> Add New Component
+    </a>
+  </div>
+
+  {% if departments_with_components_list %}
+    {% for department in departments_with_components_list %}
+      {% if department.components.all %}
+      <div class="department-section">
+        <div class="department-header">
+          <div class="department-title">
+            <span class="dept-icon">🏢</span>
+            <h2>{{ department.name }}</h2>
+          </div>
+          <div class="department-stats">
+            <span class="badge">{{ department.components_count }} Component{{ department.components_count|pluralize }}</span>
+            <span class="badge total">Total: ₹{{ department.total_amount|floatformat:2|default:"0.00" }}</span>
+          </div>
+        </div>
+
+        <div class="components-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Component Name</th>
+                <th>Amount (₹)</th>
+                <th>Created Date</th>
+                <th>Last Updated</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for component in department.components.all %}
+              <tr>
+                <td>
+                  <div class="component-name">
+                    <span class="component-icon">🧩</span>
+                    {{ component.name }}
+                  </div>
+                </td>
+                <td class="amount">₹{{ component.amount|floatformat:2 }}</td>
+                <td>{{ component.created_at|date:"M d, Y" }}</td>
+                <td>{{ component.updated_at|date:"M d, Y" }}</td>
+                <td>
+                  <div class="action-buttons">
+                    <a href="#" class="btn-action btn-edit" title="Edit">✏️</a>
+                    <a href="#" class="btn-action btn-delete" title="Delete">🗑️</a>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if not forloop.last %}
+      <div class="department-divider"></div>
+      {% endif %}
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    <div class="no-data-message">
+      <span class="no-data-icon">📭</span>
+      <h3>No Components Found</h3>
+      <p>There are no components in any department yet.</p>
+      <a href="{% url 'add_component' %}" class="btn btn-primary">Add First Component</a>
+    </div>
+  {% endif %}
+
+  <div class="back-button-container">
+    <a href="{% url 'all_entities' %}" class="btn btn-secondary">
+      <span class="icon">◀</span> Back to All Entities
+    </a>
+  </div>
+</div>
+{% endblock %}

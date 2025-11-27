@@ -1,0 +1,109 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Manager Dashboard{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'manager_dashboard' %}" class="nav-link active" data-page="overview">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="components">
+      <span class="icon">🧩</span>
+      <span>Components</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="expense">
+      <span class="icon">💰</span>
+      <span>Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="add-expense">
+      <span class="icon">➕</span>
+      <span>Add Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="request-budget">
+      <span class="icon">📝</span>
+      <span>Request Budget</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="history">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Manager Dashboard - {% if department %}{{ department.name }}{% else %}No Department{% endif %}{% endblock %}
+
+{% block content %}
+<div class="dashboard-content" id="content-area">
+  {% if department %}
+  <div class="department-info">
+    <h2>{{ department.name }} Department</h2>
+  </div>
+  
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon">🧩</div>
+      <div class="stat-details">
+        <h3>Total Components</h3>
+        <p class="stat-number">{{ components_count }}</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">💰</div>
+      <div class="stat-details">
+        <h3>Total Expenses</h3>
+        <p class="stat-number">₹{{ total_expenses|floatformat:2 }}</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">👥</div>
+      <div class="stat-details">
+        <h3>Team Members</h3>
+        <p class="stat-number">{{ team_members }}</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📊</div>
+      <div class="stat-details">
+        <h3>Avg. Component Cost</h3>
+        <p class="stat-number">₹{% if components_count > 0 %}{{ total_expenses|divisibleby:components_count|floatformat:2 }}{% else %}0.00{% endif %}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="recent-activity">
+    <h2>Recent Components</h2>
+    {% if recent_components %}
+    <div class="activity-list">
+      {% for component in recent_components %}
+      <div class="activity-item">
+        <span class="activity-time">{{ component.created_at|timesince }} ago</span>
+        <span class="activity-text">{{ component.name }} - ₹{{ component.amount }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="no-data">No components found for your department.</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="no-department-message">
+    <div class="warning-icon">⚠️</div>
+    <h2>No Department Assigned</h2>
+    <p>You are not assigned to any department. Please contact the administrator.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

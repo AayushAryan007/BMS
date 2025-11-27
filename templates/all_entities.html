@@ -1,0 +1,115 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}All Entities - Admin Dashboard{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'admin_dashboard' %}" class="nav-link" data-page="overview">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'all_entities' %}" class="nav-link active" data-page="all-entities">
+      <span class="icon">📋</span>
+      <span>All Entities</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="requests">
+      <span class="icon">📬</span>
+      <span>Requests</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="history">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}All Entities{% endblock %}
+
+{% block content %}
+<div class="entities-container">
+  <div class="entities-grid">
+    <div class="entity-card">
+      <div class="entity-header">
+        <div class="entity-icon">👥</div>
+        <h2>Users</h2>
+      </div>
+      <div class="entity-stats">
+        <div class="stat-item">
+          <span class="stat-label">Total Users</span>
+          <span class="stat-value">{{ users_count }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Admins</span>
+          <span class="stat-value">{{ admin_count }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Managers</span>
+          <span class="stat-value">{{ manager_count }}</span>
+        </div>
+      </div>
+      <div class="entity-actions">
+        <a href="#" class="btn btn-primary">View All Users</a>
+        <a href="#" class="btn btn-secondary">Add User</a>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-header">
+        <div class="entity-icon">🧩</div>
+        <h2>Components</h2>
+      </div>
+      <div class="entity-stats">
+        <div class="stat-item">
+          <span class="stat-label">Total Components</span>
+          <span class="stat-value">{{ components_count }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Total Value</span>
+          <span class="stat-value">₹{{ total_component_value }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Departments</span>
+          <span class="stat-value">{{ component_departments }}</span>
+        </div>
+      </div>
+      <div class="entity-actions">
+        <a href="{% url 'view_components' %}" class="btn btn-primary">View All Components</a>
+        <a href="{% url 'add_component' %}" class="btn btn-secondary">Add Component</a>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-header">
+        <div class="entity-icon">🏢</div>
+        <h2>Departments</h2>
+      </div>
+      <div class="entity-stats">
+        <div class="stat-item">
+          <span class="stat-label">Total Departments</span>
+          <span class="stat-value">{{ departments_count }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">With Users</span>
+          <span class="stat-value">{{ departments_with_users }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">With Components</span>
+          <span class="stat-value">{{ departments_with_components }}</span>
+        </div>
+      </div>
+      <div class="entity-actions">
+        <a href="#" class="btn btn-primary">View All Departments</a>
+        <a href="#" class="btn btn-secondary">Add Department</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
