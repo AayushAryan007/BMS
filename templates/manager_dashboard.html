@@ -129,34 +129,51 @@
   </div>
 </div>
 
-<!-- Recent Expenses -->
-<div class="recent-section">
-  <div class="section-header">
-    <h3>📋 Recent Expenses</h3>
-    <a href="{% url 'manager_expenses' %}" class="view-all-link">View All →</a>
-  </div>
-  
-  {% if recent_expenses %}
-  <div class="expenses-list">
-    {% for expense in recent_expenses %}
-    <div class="expense-item">
-      <div class="expense-icon">💳</div>
-      <div class="expense-details">
-        <h4>{{ expense.component.name }}</h4>
-        <p>{{ expense.description|default:"No description" }}</p>
-        <span class="expense-date">{{ expense.expense_date|date:"M d, Y" }}</span>
+<!-- Recent Expenses and Double Bar Chart -->
+<div class="dashboard-row" style="display: flex; gap: 32px; flex-wrap: wrap;">
+  <div style="flex: 1 1 350px; min-width: 320px;">
+    <!-- Recent Expenses -->
+    <div class="recent-section">
+      <div class="section-header">
+        <h3>📋 Recent Expenses</h3>
+        <a href="{% url 'manager_expenses' %}" class="view-all-link">View All →</a>
       </div>
-      <div class="expense-amount">
-        ₹{{ expense.amount|floatformat:2 }}
+      
+      {% if recent_expenses %}
+      <div class="expenses-list">
+        {% for expense in recent_expenses %}
+        <div class="expense-item">
+          <div class="expense-icon">💳</div>
+          <div class="expense-details">
+            <h4>{{ expense.component.name }}</h4>
+            <p>{{ expense.description|default:"No description" }}</p>
+            <span class="expense-date">{{ expense.expense_date|date:"M d, Y" }}</span>
+          </div>
+          <div class="expense-amount">
+            ₹{{ expense.amount|floatformat:2 }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="no-data">
+        <p>No recent expenses found.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div style="flex: 2 1 500px; min-width: 320px;">
+    <!-- Double Bar Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <h3>📊 Monthly Budget vs Expense (Last 6 Months)</h3>
+        <p>Compare your department's budget and actual expenses</p>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="budgetExpenseBarChart"></canvas>
       </div>
     </div>
-    {% endfor %}
   </div>
-  {% else %}
-  <div class="no-data">
-    <p>No recent expenses found.</p>
-  </div>
-  {% endif %}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -289,6 +306,70 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     } else {
         console.warn('No data available for line chart');
+    }
+
+    // Double Bar Chart Data
+    const barLabels = JSON.parse('{{ bar_labels|safe|escapejs }}');
+    const barBudgetData = JSON.parse('{{ bar_budget_data|safe|escapejs }}');
+    const barExpenseData = JSON.parse('{{ bar_expense_data|safe|escapejs }}');
+
+    const barCtx = document.getElementById('budgetExpenseBarChart');
+    if (barCtx && barLabels.length > 0) {
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: barLabels,
+                datasets: [
+                    {
+                        label: 'Budget',
+                        data: barBudgetData,
+                        backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                        borderColor: '#3498db',
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Expenses',
+                        data: barExpenseData,
+                        backgroundColor: 'rgba(231, 76, 60, 0.7)',
+                        borderColor: '#e74c3c',
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            font: { size: 13 }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ₹' + context.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₹' + value.toFixed(0);
+                            }
+                        },
+                        grid: { color: 'rgba(0,0,0,0.05)' }
+                    }
+                }
+            }
+        });
     }
 });
 </script>

@@ -202,50 +202,31 @@ def manager_dashboard(request):
     """Manager dashboard view"""
     manager_profile = request.user.userprofile
     department = manager_profile.department
-    
-    if not department:
-        messages.warning(request, "You are not assigned to any department. Please contact your administrator.")
-        context = {
-            'user': request.user,
-            'role': manager_profile.role,
-            'department': None,
-            'pie_labels': json.dumps(['No Data']),
-            'pie_data': json.dumps([0]),
-            'line_labels': json.dumps([]),
-            'line_datasets': json.dumps([]),
-        }
-        return render(request, 'manager_dashboard.html', context)
-    
-    # Get current month and date range
+
     today = date.today()
     current_month_start = today.replace(day=1)
-    
+
     # Get all components for this department
     components = Component.objects.filter(department=department)
-    
+
     # Get expenses for current month grouped by component
+    expense_dict = {
+        comp.name: 0 for comp in components
+    }
     current_month_expenses = Expense.objects.filter(
         component__department=department,
         expense_date__gte=current_month_start,
         expense_date__lte=today
     ).values('component__name').annotate(
         total=Sum('amount')
-    ).order_by('component__name')
-    
-    # Prepare pie chart data - show ALL components with expenses
-    pie_labels = []
-    pie_data = []
-    
+    )
     for expense in current_month_expenses:
-        if expense['total'] and expense['total'] > 0:
-            pie_labels.append(expense['component__name'])
-            pie_data.append(float(expense['total']))
-    
-    # If no data, provide default
-    if not pie_labels:
-        pie_labels = ['No Expenses']
-        pie_data = [0]
-    
+        expense_dict[expense['component__name']] = float(expense['total'])
+
+    # Prepare pie chart data: show ALL components
+    pie_labels = list(expense_dict.keys())
+    pie_data = list(expense_dict.values())
+
     # Get last 6 months of expenses grouped by component
     six_months_ago = today - timedelta(days=180)
     
@@ -329,6 +310,34 @@ def manager_dashboard(request):
         status='pending'
     ).count()
     
+    # --- Double Bar Chart Data (Budget vs Expense for last 6 months) ---
+    budget_months = []
+    budget_data = []
+    expense_data = []
+
+    current = six_months_ago.replace(day=1)
+    while current <= today:
+        month_str = current.strftime('%b %Y')
+        budget_months.append(month_str)
+
+        # Get budget for this month
+        budget = Budget.objects.filter(
+            department=department,
+            month=current
+        ).aggregate(total=Sum('amount'))['total'] or 0
+
+        # Get expenses for this month
+        expenses = Expense.objects.filter(
+            component__department=department,
+            expense_date__gte=current,
+            expense_date__lt=current + relativedelta(months=1)
+        ).aggregate(total=Sum('amount'))['total'] or 0
+
+        budget_data.append(float(budget))
+        expense_data.append(float(expenses))
+
+        current = current + relativedelta(months=1)
+
     context = {
         'user': request.user,
         'role': manager_profile.role,
@@ -347,6 +356,9 @@ def manager_dashboard(request):
         'pie_data': json.dumps(pie_data),
         'line_labels': json.dumps(months),
         'line_datasets': json.dumps(line_datasets),
+        'bar_labels': json.dumps(budget_months),
+        'bar_budget_data': json.dumps(budget_data),
+        'bar_expense_data': json.dumps(expense_data),
     }
     
     return render(request, 'manager_dashboard.html', context)
