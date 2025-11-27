@@ -1,6 +1,9 @@
 {% extends 'base_dashboard.html' %}
+{% load static %}
 {% load custom_filters %}
-
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/manager_add_expense.css' %}">
+{% endblock %}
 {% block title %}Add Expense - {{ department.name }}{% endblock %}
 
 {% block sidebar_links %}
@@ -44,29 +47,26 @@
 </ul>
 {% endblock %}
 
-{% block page_title %}Add Expense - {{ department.name }}{% endblock %}
-
 {% block content %}
-<div class="expense-form-container">
-  <!-- Budget Summary Card -->
-  <div class="budget-summary-card">
-    <div class="summary-header">
-      <h3>💰 Available Budget</h3>
-      <span class="summary-month">{{ current_month|date:"F Y" }}</span>
-    </div>
-    <div class="summary-stats">
-      <div class="summary-item">
-        <div class="summary-label">Total Budget</div>
-        <div class="summary-value">₹{{ total_budget|floatformat:2 }}</div>
+<div class="add-expense-main-container">
+  <div class="budget-cards">
+    <div class="budget-summary-row">
+      <div class="budget-card">
+        <div class="card-title">💰 Available Budget</div>
+        <div class="card-month">{{ current_month|date:"F Y" }}</div>
+        <div class="card-label">Total Budget</div>
+        <div class="card-value">{{ total_budget|floatformat:2 }}</div>
       </div>
-      <div class="summary-item">
-        <div class="summary-label">Total Expenses</div>
-        <div class="summary-value expenses-color">₹{{ total_expenses|floatformat:2 }}</div>
+      <div class="budget-card">
+        <div class="card-title">📉 Total Expenses</div>
+        <div class="card-label">&nbsp;</div>
+        <div class="card-value expenses-color">{{ total_expenses|floatformat:2 }}</div>
       </div>
-      <div class="summary-item">
-        <div class="summary-label">Available</div>
-        <div class="summary-value {% if available_budget < 0 %}negative{% else %}positive{% endif %}">
-          ₹{{ available_budget|floatformat:2 }}
+      <div class="budget-card">
+        <div class="card-title">✅ Available</div>
+        <div class="card-label">&nbsp;</div>
+        <div class="card-value {% if available_budget < 0 %}negative{% else %}positive{% endif %}">
+          {{ available_budget|floatformat:2 }}
         </div>
       </div>
     </div>
@@ -80,127 +80,128 @@
     </div>
     {% endif %}
   </div>
-
-  <!-- Add Expense Form -->
-  <div class="form-card">
-    <div class="form-header">
-      <h2>Create New Expense</h2>
-      <p>Add an expense entry for your department</p>
-    </div>
-    
-    {% if components %}
-    <form method="POST" action="{% url 'manager_add_expense' %}" class="entity-form" id="expenseForm">
-      {% csrf_token %}
-      
-      <div class="form-group">
-        <label for="component">Component <span class="required">*</span></label>
-        <select id="component" name="component" class="form-control" required>
-          <option value="">Select Component</option>
-          {% for component in components %}
-          <option value="{{ component.id }}">{{ component.name }}</option>
-          {% endfor %}
-        </select>
-        <small class="form-text">Select the component this expense belongs to</small>
+  <div class="add-expense-form-section">
+    <!-- Add Expense Form -->
+    <div class="form-card">
+      <div class="form-header">
+        <h2>Create New Expense</h2>
+        <p>Add an expense entry for your department</p>
       </div>
       
-      <div class="form-group">
-        <label for="amount">Amount (₹) <span class="required">*</span></label>
-        <input 
-          type="number" 
-          id="amount" 
-          name="amount" 
-          class="form-control" 
-          step="0.01" 
-          min="0.01" 
-          max="{{ available_budget }}"
-          required 
-          placeholder="0.00">
-        <small class="form-text" id="amountHelp">
-          Available budget: ₹{{ available_budget|floatformat:2 }}
-        </small>
-      </div>
-      
-      <div class="form-group">
-        <label for="expense_date">Expense Date <span class="required">*</span></label>
-        <input 
-          type="date" 
-          id="expense_date" 
-          name="expense_date" 
-          class="form-control" 
-          value="{{ today }}"
-          max="{{ today }}"
-          required>
-        <small class="form-text">Date when the expense occurred</small>
-      </div>
-      
-      <div class="form-group">
-        <label for="description">Description <span class="required">*</span></label>
-        <textarea 
-          id="description" 
-          name="description" 
-          class="form-control" 
-          rows="4" 
-          required 
-          placeholder="Describe what this expense is for..."></textarea>
-        <small class="form-text">Provide details about the expense</small>
-      </div>
-      
-      <!-- Expense Preview -->
-      <div class="expense-preview" id="expensePreview" style="display: none;">
-        <h4>Expense Preview</h4>
-        <div class="preview-grid">
-          <div class="preview-item">
-            <span class="preview-label">Component:</span>
-            <span class="preview-value" id="previewComponent">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="preview-label">Amount:</span>
-            <span class="preview-value" id="previewAmount">₹0.00</span>
-          </div>
-          <div class="preview-item">
-            <span class="preview-label">Date:</span>
-            <span class="preview-value" id="previewDate">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="preview-label">Remaining Budget:</span>
-            <span class="preview-value" id="previewRemaining">₹{{ available_budget|floatformat:2 }}</span>
+      {% if components %}
+      <form method="POST" action="{% url 'manager_add_expense' %}" class="entity-form" id="expenseForm">
+        {% csrf_token %}
+        
+        <div class="form-group">
+          <label for="component">Component <span class="required">*</span></label>
+          <select id="component" name="component" class="form-control" required>
+            <option value="">Select Component</option>
+            {% for component in components %}
+            <option value="{{ component.id }}">{{ component.name }}</option>
+            {% endfor %}
+          </select>
+          <small class="form-text">Select the component this expense belongs to</small>
+        </div>
+        
+        <div class="form-group">
+          <label for="amount">Amount (₹) <span class="required">*</span></label>
+          <input 
+            type="number" 
+            id="amount" 
+            name="amount" 
+            class="form-control" 
+            step="0.01" 
+            min="0.01" 
+            max="{{ available_budget }}"
+            required 
+            placeholder="0.00">
+          <small class="form-text" id="amountHelp">
+            Available budget: ₹{{ available_budget|floatformat:2 }}
+          </small>
+        </div>
+        
+        <div class="form-group">
+          <label for="expense_date">Expense Date <span class="required">*</span></label>
+          <input 
+            type="date" 
+            id="expense_date" 
+            name="expense_date" 
+            class="form-control" 
+            value="{{ today }}"
+            max="{{ today }}"
+            required>
+          <small class="form-text">Date when the expense occurred</small>
+        </div>
+        
+        <div class="form-group">
+          <label for="description">Description <span class="required">*</span></label>
+          <textarea 
+            id="description" 
+            name="description" 
+            class="form-control" 
+            rows="4" 
+            required 
+            placeholder="Describe what this expense is for..."></textarea>
+          <small class="form-text">Provide details about the expense</small>
+        </div>
+        
+        <!-- Expense Preview -->
+        <div class="expense-preview" id="expensePreview" style="display: none;">
+          <h4>Expense Preview</h4>
+          <div class="preview-grid">
+            <div class="preview-item">
+              <span class="preview-label">Component:</span>
+              <span class="preview-value" id="previewComponent">-</span>
+            </div>
+            <div class="preview-item">
+              <span class="preview-label">Amount:</span>
+              <span class="preview-value" id="previewAmount">₹0.00</span>
+            </div>
+            <div class="preview-item">
+              <span class="preview-label">Date:</span>
+              <span class="preview-value" id="previewDate">-</span>
+            </div>
+            <div class="preview-item">
+              <span class="preview-label">Remaining Budget:</span>
+              <span class="preview-value" id="previewRemaining">₹{{ available_budget|floatformat:2 }}</span>
+            </div>
           </div>
         </div>
+        
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="submitBtn">
+            <span class="icon">💰</span> Create Expense
+          </button>
+          <a href="{% url 'manager_expenses' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+      </form>
+      {% else %}
+      <div class="no-components-message">
+        <span class="no-data-icon">🧩</span>
+        <h3>No Components Available</h3>
+        <p>You need to create at least one component before adding expenses.</p>
+        <a href="{% url 'manager_add_component' %}" class="btn btn-primary">Create Component</a>
       </div>
-      
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary" id="submitBtn">
-          <span class="icon">💰</span> Create Expense
-        </button>
-        <a href="{% url 'manager_expenses' %}" class="btn btn-secondary">Cancel</a>
-      </div>
-    </form>
-    {% else %}
-    <div class="no-components-message">
-      <span class="no-data-icon">🧩</span>
-      <h3>No Components Available</h3>
-      <p>You need to create at least one component before adding expenses.</p>
-      <a href="{% url 'manager_add_component' %}" class="btn btn-primary">Create Component</a>
+      {% endif %}
     </div>
-    {% endif %}
-  </div>
 
-  <!-- Quick Tips -->
-  <div class="tips-card">
-    <h3>💡 Quick Tips</h3>
-    <ul class="tips-list">
-      <li>Make sure the expense date is accurate for proper tracking</li>
-      <li>Provide detailed descriptions for better expense management</li>
-      <li>Expenses cannot exceed available budget</li>
-      <li>If budget is insufficient, request a budget increment first</li>
-      <li>All expenses are recorded with your username for audit purposes</li>
-    </ul>
-  </div>
+    <!-- Quick Tips -->
+    <div class="tips-card">
+      <h3>💡 Quick Tips</h3>
+      <ul class="tips-list">
+        <li>Make sure the expense date is accurate for proper tracking</li>
+        <li>Provide detailed descriptions for better expense management</li>
+        <li>Expenses cannot exceed available budget</li>
+        <li>If budget is insufficient, request a budget increment first</li>
+        <li>All expenses are recorded with your username for audit purposes</li>
+      </ul>
+    </div>
 
-  <div class="back-button-container">
-    <a href="{% url 'manager_expenses' %}" class="btn btn-secondary">
-      <span class="icon">◀</span> Back to Expenses
-    </a>
+    <div class="back-button-container">
+      <a href="{% url 'manager_expenses' %}" class="btn btn-secondary">
+        <span class="icon">◀</span> Back to Expenses
+      </a>
+    </div>
   </div>
 </div>
 

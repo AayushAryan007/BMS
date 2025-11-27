@@ -1,0 +1,132 @@
+.expenses-container {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(52,152,219,0.08);
+  padding: 28px 22px;
+  margin-bottom: 32px;
+}
+
+.expenses-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.expenses-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #34495e;
+  font-weight: 600;
+}
+
+.expenses-header .btn {
+  background: #3498db;
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 18px;
+  font-weight: 600;
+  text-decoration: none;
+  border: none;
+  transition: background 0.2s;
+}
+
+.expenses-header .btn:hover {
+  background: #217dbb;
+}
+
+.expenses-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+.expenses-table th, .expenses-table td {
+  padding: 14px 10px;
+  text-align: left;
+  font-size: 14px;
+  border-bottom: 1px solid #ecf0f1;
+}
+
+.expenses-table th {
+  background: #f8f9fa;
+  color: #2c3e50;
+  font-weight: 600;
+}
+
+.expenses-table td {
+  color: #555;
+}
+
+.expenses-table tr:hover {
+  background: #f4f8fb;
+}
+
+.expense-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.expense-actions .btn-edit {
+  background: #f39c12;
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  border: none;
+  transition: background 0.2s;
+}
+
+.expense-actions .btn-edit:hover {
+  background: #e67e22;
+}
+
+.expense-actions .btn-delete {
+  background: #e74c3c;
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  border: none;
+  transition: background 0.2s;
+}
+
+.expense-actions .btn-delete:hover {
+  background: #c0392b;
+}
+
+.no-expenses {
+  text-align: center;
+  padding: 40px;
+  color: #95a5a6;
+  font-size: 15px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  margin-top: 18px;
+}
+
+/* Responsive */
+@media (max-width: 800px) {
+  .expenses-container {
+    padding: 14px 8px;
+  }
+  .expenses-header h2 {
+    font-size: 16px;
+  }
+  .expenses-table th, .expenses-table td {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .expenses-header {
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .expenses-table th, .expenses-table td {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+}
