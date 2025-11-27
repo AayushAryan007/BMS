@@ -1,93 +1,262 @@
 {% extends 'base_dashboard.html' %}
+{% load static %}
 
 {% block title %}Admin Dashboard{% endblock %}
 
+{% block extra_css %}
+<style>
+.dashboard-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:18px;
+  width:100%;
+  margin:0 0 32px;
+}
+@media (max-width:1100px){
+  .dashboard-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:640px){
+  .dashboard-grid{grid-template-columns:1fr}
+}
+.kpi-card{
+  background:#fff;
+  border:1px solid #e5e9ee;
+  border-radius:16px;
+  padding:20px 22px 22px;
+  box-shadow:0 4px 14px rgba(0,0,0,.05);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.kpi-title{
+  font-size:12px;
+  font-weight:600;
+  color:#6b7684;
+  text-transform:uppercase;
+  letter-spacing:.7px;
+}
+.kpi-value{
+  font-size:30px;
+  font-weight:700;
+  color:#2c3e50;
+  line-height:1.1;
+}
+.kpi-sub{
+  font-size:12px;
+  color:#8b97a6;
+}
+.kpi-card:nth-child(1) .kpi-value{color:#667eea}
+.kpi-card:nth-child(2) .kpi-value{color:#e74c3c}
+.kpi-card:nth-child(3) .kpi-value{color:#27ae60}
+.kpi-card:nth-child(4) .kpi-value{color:#ff9800}
+
+.charts-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(480px,1fr));
+  gap:24px;
+  align-items:start;
+  margin-bottom:40px;
+}
+.chart-card{
+  background:#fff;
+  border:1px solid #e9ecef;
+  border-radius:18px;
+  padding:18px 20px 24px;
+  box-shadow:0 6px 18px rgba(0,0,0,.06);
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  position:relative;
+  overflow:hidden;
+  min-height:320px;
+}
+.chart-card h3{
+  margin:0;
+  font-size:15px;
+  font-weight:700;
+  color:#2c3e50;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  letter-spacing:.3px;
+}
+
+.chart-row{display:contents}
+
+.pie-wrapper{
+  flex:1;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:280px;
+}
+#pieChart{
+  width:280px !important;
+  height:280px !important;
+  max-width:280px;
+  max-height:280px;
+}
+
+#lineChart,#barChart{
+  width:100% !important;
+  height:280px !important;
+}
+
+.placeholder{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:280px;
+  font-size:14px;
+  color:#95a5a6;
+  border:2px dashed #dfe6e9;
+  border-radius:12px;
+  background:#fafafa;
+}
+
+@media (max-width:1100px){
+  #pieChart{
+    width:220px !important;
+    height:220px !important;
+    max-width:220px;
+    max-height:220px;
+  }
+  .pie-wrapper{height:220px}
+}
+</style>
+{% endblock %}
+
 {% block sidebar_links %}
 <ul class="nav-links">
-  <li>
-    <a href="{% url 'admin_dashboard' %}" class="nav-link active" data-page="overview">
-      <span class="icon">📊</span>
-      <span>Overview</span>
-    </a>
-  </li>
-  <li>
-    <a href="{% url 'all_entities' %}" class="nav-link" data-page="all-entities">
-      <span class="icon">📋</span>
-      <span>All Entities</span>
-    </a>
-  </li>
-  <li>
-    <a href="{% url 'admin_budget' %}" class="nav-link" data-page="budget">
-      <span class="icon">💰</span>
-      <span>Budget</span>
-    </a>
-  </li>
-  <li>
-    <a href="{% url 'admin_budget_requests' %}" class="nav-link" data-page="requests">
-      <span class="icon">📝</span>
-      <span>Requests</span>
-    </a>
-  </li>
-  <li>
-    <a href="#" class="nav-link" data-page="history">
-      <span class="icon">📜</span>
-      <span>History</span>
-    </a>
-  </li>
+  <li><a href="{% url 'admin_dashboard' %}" class="nav-link active"><span class="icon">📊</span><span>Overview</span></a></li>
+  <li><a href="{% url 'all_entities' %}" class="nav-link"><span class="icon">📋</span><span>All Entities</span></a></li>
+  <li><a href="{% url 'admin_budget' %}" class="nav-link"><span class="icon">💰</span><span>Budget</span></a></li>
+  <li><a href="{% url 'admin_budget_requests' %}" class="nav-link"><span class="icon">📝</span><span>Requests</span></a></li>
+  <li><a href="#" class="nav-link"><span class="icon">📜</span><span>History</span></a></li>
 </ul>
 {% endblock %}
 
-{% block page_title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Overview{% endblock %}
 
 {% block content %}
-<div class="dashboard-content" id="content-area">
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon">📋</div>
-      <div class="stat-details">
-        <h3>Total Entities</h3>
-        <p class="stat-number">150</p>
+<div class="dashboard-grid">
+  <div class="kpi-card">
+    <div class="kpi-title">Total Budget (Month)</div>
+    <div class="kpi-value">₹{{ total_assigned_budget|floatformat:0 }}</div>
+    <div class="kpi-sub">Sum of all departments</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Total Expenses (Month)</div>
+    <div class="kpi-value">₹{{ total_expenses_month|floatformat:0 }}</div>
+    <div class="kpi-sub">All departments</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Remaining Budget</div>
+    <div class="kpi-value">₹{{ remaining_budget|floatformat:0 }}</div>
+    <div class="kpi-sub">{% if remaining_budget >= 0 %}Available{% else %}Over Spent{% endif %}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Pending Requests</div>
+    <div class="kpi-value">{{ pending_requests }}</div>
+    <div class="kpi-sub">Awaiting review</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>🧩 Expense Distribution</h3>
+      <div class="pie-wrapper">
+        <canvas id="pieChart"></canvas>
       </div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon">👥</div>
-      <div class="stat-details">
-        <h3>Total Users</h3>
-        <p class="stat-number">85</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">📬</div>
-      <div class="stat-details">
-        <h3>Pending Requests</h3>
-        <p class="stat-number">24</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">✅</div>
-      <div class="stat-details">
-        <h3>Approved Today</h3>
-        <p class="stat-number">12</p>
-      </div>
+    <div class="chart-card">
+      <h3>📈 Dept Monthly Expenses (Last 6)</h3>
+      <canvas id="lineChart"></canvas>
     </div>
   </div>
-
-  <div class="recent-activity">
-    <h2>Recent Activity</h2>
-    <div class="activity-list">
-      <div class="activity-item">
-        <span class="activity-time">2 hours ago</span>
-        <span class="activity-text">New entity created by Manager</span>
-      </div>
-      <div class="activity-item">
-        <span class="activity-time">5 hours ago</span>
-        <span class="activity-text">Request approved: Entity #145</span>
-      </div>
-      <div class="activity-item">
-        <span class="activity-time">1 day ago</span>
-        <span class="activity-text">New user registered: John Smith</span>
-      </div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>🏗️ Budget vs Expense (6 Months)</h3>
+      <canvas id="barChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>🔧 Placeholder</h3>
+      <div class="placeholder">Future component area</div>
     </div>
   </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const pieLabels    = JSON.parse('{{ pie_labels_json|default:"[]"|escapejs }}');
+const pieValues    = JSON.parse('{{ pie_values_json|default:"[]"|escapejs }}');
+const lineLabels   = JSON.parse('{{ line_labels_json|default:"[]"|escapejs }}');
+const lineDatasets = JSON.parse('{{ line_datasets_json|default:"[]"|escapejs }}');
+const barLabels    = JSON.parse('{{ bar_labels_json|default:"[]"|escapejs }}');
+const barBudget    = JSON.parse('{{ bar_budget_json|default:"[]"|escapejs }}');
+const barExpenses  = JSON.parse('{{ bar_expenses_json|default:"[]"|escapejs }}');
+
+if (pieLabels.length) {
+  new Chart(document.getElementById('pieChart'), {
+    type:'doughnut',
+    data:{
+      labels:pieLabels,
+      datasets:[{
+        data:pieValues,
+        cutout:'55%',
+        backgroundColor:pieLabels.map((_,i)=>`hsl(${(i*55)%360} 70% 60%)`),
+        borderColor:'#fff',
+        borderWidth:2
+      }]
+    },
+    options:{
+      plugins:{legend:{position:'right', labels:{usePointStyle:true}}},
+      maintainAspectRatio:false
+    }
+  });
+} else {
+  document.getElementById('pieChart').insertAdjacentHTML('afterend','<div style="text-align:center;color:#95a5a6">No expense data.</div>');
+}
+
+new Chart(document.getElementById('lineChart'), {
+  type:'line',
+  data:{
+    labels:lineLabels,
+    datasets: lineDatasets.map((ds,i)=>({
+      ...ds,
+      borderColor:`hsl(${(i*65)%360} 70% 50%)`,
+      backgroundColor:`hsl(${(i*65)%360} 70% 50% / .12)`,
+      pointRadius:4,
+      pointHoverRadius:6,
+      fill:true
+    }))
+  },
+  options:{
+    plugins:{legend:{position:'bottom'}},
+    scales:{
+      y:{beginAtZero:true, grid:{color:'#f0f3f6'}},
+      x:{grid:{color:'#f9fbfc'}}
+    }
+  }
+});
+
+new Chart(document.getElementById('barChart'), {
+  type:'bar',
+  data:{
+    labels:barLabels,
+    datasets:[
+      { label:'Assigned Budget', data:barBudget, backgroundColor:'#667eea', borderRadius:6, maxBarThickness:48 },
+      { label:'Expenses', data:barExpenses, backgroundColor:'#e74c3c', borderRadius:6, maxBarThickness:48 }
+    ]
+  },
+  options:{
+    plugins:{legend:{position:'bottom'}},
+    scales:{
+      y:{beginAtZero:true, grid:{color:'#f0f3f6'}},
+      x:{grid:{display:false}}
+    }
+  }
+});
+</script>
 {% endblock %}

@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from finance.views import admin_dashboard
 
 urlpatterns = [
     # Auth and redirect
@@ -21,7 +22,7 @@ urlpatterns = [
     path('manager-dashboard/history/', views.manager_history, name='manager_history'),
 
     # Admin
-    path('admin-dashboard/', views.admin_dashboard, name='admin_dashboard'),
+    path('admin-dashboard/', admin_dashboard, name='admin_dashboard'),
     path('admin-dashboard/entities/', views.all_entities, name='all_entities'),
     path('admin-dashboard/components/view/', views.view_components, name='view_components'),
     path('admin-dashboard/components/add/', views.add_component, name='add_component'),
