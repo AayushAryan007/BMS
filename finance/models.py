@@ -72,7 +72,7 @@ class Expense(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-expense_date', '-created_at']
+        ordering = ['-created_at']
         verbose_name = 'Expense'
         verbose_name_plural = 'Expenses'
 
@@ -106,14 +106,22 @@ class Expense(models.Model):
             available_budget += old_expense.amount
         
         if self.amount > available_budget:
-            raise ValidationError(
-                f'Insufficient budget. Available: ₹{available_budget:.2f}, Required: ₹{self.amount:.2f}. '
+            error_message = (
+                f'Insufficient budget. '
+                f'Available: Rs.{available_budget:.2f}, '
+                f'Required: Rs.{self.amount:.2f}. '
                 f'Please request a budget increment.'
             )
+            raise ValidationError({'amount': error_message})
     
     def save(self, *args, **kwargs):
-        self.clean()
+        self.full_clean()
         super().save(*args, **kwargs)
+        
+        # Update component total amount
+        total = self.component.expenses.aggregate(total=Sum('amount'))['total'] or 0
+        self.component.amount = total
+        self.component.save()
 
 
 class BudgetRequest(models.Model):

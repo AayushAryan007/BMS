@@ -101,37 +101,6 @@
     </div>
     {% endif %}
   </div>
-  
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon">🧩</div>
-      <div class="stat-details">
-        <h3>Total Components</h3>
-        <p class="stat-number">{{ components_count }}</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">💸</div>
-      <div class="stat-details">
-        <h3>This Month Expenses</h3>
-        <p class="stat-number">₹{{ total_expenses|floatformat:2 }}</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">👥</div>
-      <div class="stat-details">
-        <h3>Team Members</h3>
-        <p class="stat-number">{{ team_members }}</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">📊</div>
-      <div class="stat-details">
-        <h3>Budget Status</h3>
-        <p class="stat-number">{{ usage_percent|default:"N/A" }}{% if usage_percent %}%{% endif %}</p>
-      </div>
-    </div>
-  </div>
 
   <div class="recent-activity">
     <h2>Recent Components</h2>

@@ -13,6 +13,11 @@ def sum_budget(budgets):
     return sum(b.amount for b in budgets)
 
 @register.filter
+def sum_expenses(expenses):
+    """Calculate total expenses amount"""
+    return sum(e.amount for e in expenses)
+
+@register.filter
 def multiply(value, arg):
     """Multiply value by arg"""
     try:

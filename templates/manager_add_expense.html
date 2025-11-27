@@ -1,0 +1,315 @@
+{% extends 'base_dashboard.html' %}
+{% load custom_filters %}
+
+{% block title %}Add Expense - {{ department.name }}{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'manager_dashboard' %}" class="nav-link" data-page="overview">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_components' %}" class="nav-link" data-page="components">
+      <span class="icon">🧩</span>
+      <span>Components</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_expenses' %}" class="nav-link" data-page="expense">
+      <span class="icon">💰</span>
+      <span>Expenses</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_add_expense' %}" class="nav-link active" data-page="add-expense">
+      <span class="icon">➕</span>
+      <span>Add Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_request_budget' %}" class="nav-link" data-page="request-budget">
+      <span class="icon">📝</span>
+      <span>Request Budget</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link" data-page="history">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Add Expense - {{ department.name }}{% endblock %}
+
+{% block content %}
+<div class="expense-form-container">
+  <!-- Budget Summary Card -->
+  <div class="budget-summary-card">
+    <div class="summary-header">
+      <h3>💰 Available Budget</h3>
+      <span class="summary-month">{{ current_month|date:"F Y" }}</span>
+    </div>
+    <div class="summary-stats">
+      <div class="summary-item">
+        <div class="summary-label">Total Budget</div>
+        <div class="summary-value">₹{{ total_budget|floatformat:2 }}</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Total Expenses</div>
+        <div class="summary-value expenses-color">₹{{ total_expenses|floatformat:2 }}</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Available</div>
+        <div class="summary-value {% if available_budget < 0 %}negative{% else %}positive{% endif %}">
+          ₹{{ available_budget|floatformat:2 }}
+        </div>
+      </div>
+    </div>
+    {% if available_budget <= 0 %}
+    <div class="budget-alert">
+      ⚠️ No budget available! Please request budget increment before creating expenses.
+    </div>
+    {% elif available_budget < total_budget|multiply:0.2 %}
+    <div class="budget-warning">
+      ⚠️ Low budget remaining. Consider requesting increment if needed.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Add Expense Form -->
+  <div class="form-card">
+    <div class="form-header">
+      <h2>Create New Expense</h2>
+      <p>Add an expense entry for your department</p>
+    </div>
+    
+    {% if components %}
+    <form method="POST" action="{% url 'manager_add_expense' %}" class="entity-form" id="expenseForm">
+      {% csrf_token %}
+      
+      <div class="form-group">
+        <label for="component">Component <span class="required">*</span></label>
+        <select id="component" name="component" class="form-control" required>
+          <option value="">Select Component</option>
+          {% for component in components %}
+          <option value="{{ component.id }}">{{ component.name }}</option>
+          {% endfor %}
+        </select>
+        <small class="form-text">Select the component this expense belongs to</small>
+      </div>
+      
+      <div class="form-group">
+        <label for="amount">Amount (₹) <span class="required">*</span></label>
+        <input 
+          type="number" 
+          id="amount" 
+          name="amount" 
+          class="form-control" 
+          step="0.01" 
+          min="0.01" 
+          max="{{ available_budget }}"
+          required 
+          placeholder="0.00">
+        <small class="form-text" id="amountHelp">
+          Available budget: ₹{{ available_budget|floatformat:2 }}
+        </small>
+      </div>
+      
+      <div class="form-group">
+        <label for="expense_date">Expense Date <span class="required">*</span></label>
+        <input 
+          type="date" 
+          id="expense_date" 
+          name="expense_date" 
+          class="form-control" 
+          value="{{ today }}"
+          max="{{ today }}"
+          required>
+        <small class="form-text">Date when the expense occurred</small>
+      </div>
+      
+      <div class="form-group">
+        <label for="description">Description <span class="required">*</span></label>
+        <textarea 
+          id="description" 
+          name="description" 
+          class="form-control" 
+          rows="4" 
+          required 
+          placeholder="Describe what this expense is for..."></textarea>
+        <small class="form-text">Provide details about the expense</small>
+      </div>
+      
+      <!-- Expense Preview -->
+      <div class="expense-preview" id="expensePreview" style="display: none;">
+        <h4>Expense Preview</h4>
+        <div class="preview-grid">
+          <div class="preview-item">
+            <span class="preview-label">Component:</span>
+            <span class="preview-value" id="previewComponent">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="preview-label">Amount:</span>
+            <span class="preview-value" id="previewAmount">₹0.00</span>
+          </div>
+          <div class="preview-item">
+            <span class="preview-label">Date:</span>
+            <span class="preview-value" id="previewDate">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="preview-label">Remaining Budget:</span>
+            <span class="preview-value" id="previewRemaining">₹{{ available_budget|floatformat:2 }}</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submitBtn">
+          <span class="icon">💰</span> Create Expense
+        </button>
+        <a href="{% url 'manager_expenses' %}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+    {% else %}
+    <div class="no-components-message">
+      <span class="no-data-icon">🧩</span>
+      <h3>No Components Available</h3>
+      <p>You need to create at least one component before adding expenses.</p>
+      <a href="{% url 'manager_add_component' %}" class="btn btn-primary">Create Component</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Quick Tips -->
+  <div class="tips-card">
+    <h3>💡 Quick Tips</h3>
+    <ul class="tips-list">
+      <li>Make sure the expense date is accurate for proper tracking</li>
+      <li>Provide detailed descriptions for better expense management</li>
+      <li>Expenses cannot exceed available budget</li>
+      <li>If budget is insufficient, request a budget increment first</li>
+      <li>All expenses are recorded with your username for audit purposes</li>
+    </ul>
+  </div>
+
+  <div class="back-button-container">
+    <a href="{% url 'manager_expenses' %}" class="btn btn-secondary">
+      <span class="icon">◀</span> Back to Expenses
+    </a>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const form = document.getElementById('expenseForm');
+  const componentSelect = document.getElementById('component');
+  const amountInput = document.getElementById('amount');
+  const dateInput = document.getElementById('expense_date');
+  const expensePreview = document.getElementById('expensePreview');
+  const submitBtn = document.getElementById('submitBtn');
+  
+  const availableBudget = parseFloat('{{ available_budget|default:0 }}') || 0;
+  
+  // Update preview on input change
+  function updatePreview() {
+    const component = componentSelect.options[componentSelect.selectedIndex]?.text || '-';
+    const amount = parseFloat(amountInput.value) || 0;
+    const date = dateInput.value || '-';
+    const remaining = availableBudget - amount;
+    
+    if (component !== 'Select Component' && amount > 0) {
+      document.getElementById('previewComponent').textContent = component;
+      document.getElementById('previewAmount').textContent = '₹' + amount.toFixed(2);
+      document.getElementById('previewDate').textContent = date;
+      document.getElementById('previewRemaining').textContent = '₹' + remaining.toFixed(2);
+      
+      // Change color based on remaining budget
+      const remainingElement = document.getElementById('previewRemaining');
+      if (remaining < 0) {
+        remainingElement.style.color = '#e74c3c';
+      } else if (remaining < availableBudget * 0.2) {
+        remainingElement.style.color = '#f39c12';
+      } else {
+        remainingElement.style.color = '#27ae60';
+      }
+      
+      expensePreview.style.display = 'block';
+    } else {
+      expensePreview.style.display = 'none';
+    }
+  }
+  
+  // Validate amount
+  function validateAmount() {
+    const amount = parseFloat(amountInput.value) || 0;
+    const amountHelp = document.getElementById('amountHelp');
+    
+    if (amount > availableBudget) {
+      amountInput.setCustomValidity('Amount exceeds available budget');
+      amountHelp.style.color = '#e74c3c';
+      amountHelp.textContent = `⚠️ Amount exceeds available budget: ₹${availableBudget.toFixed(2)}`;
+      submitBtn.disabled = true;
+    } else if (amount <= 0) {
+      amountInput.setCustomValidity('Amount must be greater than 0');
+      amountHelp.style.color = '#e74c3c';
+      amountHelp.textContent = '⚠️ Amount must be greater than 0';
+      submitBtn.disabled = true;
+    } else {
+      amountInput.setCustomValidity('');
+      amountHelp.style.color = '#7f8c8d';
+      amountHelp.textContent = `Available budget: ₹${availableBudget.toFixed(2)}`;
+      submitBtn.disabled = false;
+    }
+  }
+  
+  // Event listeners
+  if (componentSelect) {
+    componentSelect.addEventListener('change', updatePreview);
+  }
+  
+  if (amountInput) {
+    amountInput.addEventListener('input', function() {
+      validateAmount();
+      updatePreview();
+    });
+  }
+  
+  if (dateInput) {
+    dateInput.addEventListener('change', updatePreview);
+  }
+  
+  // Form submission
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      const amount = parseFloat(amountInput.value) || 0;
+      
+      if (amount > availableBudget) {
+        e.preventDefault();
+        alert('Cannot create expense: Amount exceeds available budget!\n\nPlease request a budget increment first.');
+        return false;
+      }
+      
+      if (amount <= 0) {
+        e.preventDefault();
+        alert('Amount must be greater than 0');
+        return false;
+      }
+      
+      // Confirm submission
+      const component = componentSelect.options[componentSelect.selectedIndex]?.text;
+      const confirmMsg = `Create expense of ₹${amount.toFixed(2)} for ${component}?`;
+      
+      if (!confirm(confirmMsg)) {
+        e.preventDefault();
+        return false;
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

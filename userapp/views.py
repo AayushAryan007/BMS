@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.db.models import Sum, Count
 from django.core.exceptions import ValidationError
 from datetime import date
+from decimal import Decimal
 from .decorators import role_required
 from .models import Department, UserProfile
 from finance.models import Component, Budget, Expense, BudgetRequest
@@ -268,10 +269,13 @@ def manager_add_expense(request):
         try:
             component = Component.objects.get(id=component_id, department=department)
             
+            # Convert amount to Decimal
+            expense_amount = Decimal(amount)
+            
             # Create expense (validation happens in model's save method)
             expense = Expense(
                 component=component,
-                amount=amount,
+                amount=expense_amount,
                 description=description,
                 expense_date=expense_date,
                 created_by=request.user
@@ -284,7 +288,18 @@ def manager_add_expense(request):
         except Component.DoesNotExist:
             messages.error(request, 'Invalid component selected.')
         except ValidationError as e:
-            messages.error(request, str(e))
+            # Handle validation errors properly
+            if hasattr(e, 'message_dict'):
+                for field, errors in e.message_dict.items():
+                    for error in errors:
+                        messages.error(request, error)
+            elif hasattr(e, 'messages'):
+                for error in e.messages:
+                    messages.error(request, error)
+            else:
+                messages.error(request, str(e))
+        except ValueError as e:
+            messages.error(request, f'Invalid amount value: {str(e)}')
         except Exception as e:
             messages.error(request, f'Error adding expense: {str(e)}')
     
@@ -305,6 +320,8 @@ def manager_add_expense(request):
         'total_budget': total_budget,
         'total_expenses': total_expenses,
         'available_budget': available_budget,
+        'current_month': current_month,
+        'today': date.today().isoformat(),
     }
     
     return render(request, 'manager_add_expense.html', context)
@@ -322,8 +339,10 @@ def manager_expenses(request):
         messages.error(request, 'You are not assigned to any department.')
         return redirect('manager_dashboard')
     
-    # Get all expenses for the department
-    expenses = Expense.objects.filter(component__department=department).select_related('component', 'created_by')
+    # Get all expenses for the department ordered by creation time (most recent first)
+    expenses = Expense.objects.filter(
+        component__department=department
+    ).select_related('component', 'created_by').order_by('-created_at')
     
     # Get current month budget info
     current_month = date.today().replace(day=1)
@@ -339,6 +358,7 @@ def manager_expenses(request):
         'total_budget': total_budget,
         'total_expenses': total_expenses,
         'available_budget': available_budget,
+        'current_month': current_month,
     }
     
     return render(request, 'manager_expenses.html', context)
