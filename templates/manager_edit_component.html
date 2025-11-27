@@ -1,0 +1,117 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Edit Component - {{ component.name }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components.css' %}">
+{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li>
+    <a href="{% url 'manager_dashboard' %}" class="nav-link">
+      <span class="icon">📊</span>
+      <span>Overview</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_components' %}" class="nav-link active">
+      <span class="icon">🧩</span>
+      <span>Components</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_expenses' %}" class="nav-link">
+      <span class="icon">💰</span>
+      <span>Expenses</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_add_expense' %}" class="nav-link">
+      <span class="icon">➕</span>
+      <span>Add Expense</span>
+    </a>
+  </li>
+  <li>
+    <a href="{% url 'manager_request_budget' %}" class="nav-link">
+      <span class="icon">📝</span>
+      <span>Request Budget</span>
+    </a>
+  </li>
+  <li>
+    <a href="#" class="nav-link">
+      <span class="icon">📜</span>
+      <span>History</span>
+    </a>
+  </li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Edit Component - {{ component.name }}{% endblock %}
+
+{% block content %}
+<div class="entity-form">
+  <div class="form-header">
+    <h2>Edit Component</h2>
+    <p>Update component details for {{ department.name }} department</p>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    
+    <div class="form-group">
+      <label for="name">Component Name <span class="required">*</span></label>
+      <input 
+        type="text" 
+        id="name" 
+        name="name" 
+        class="form-control" 
+        value="{{ component.name }}"
+        placeholder="e.g., Office Supplies, Software Licenses, Travel" 
+        required
+        maxlength="255"
+      >
+      <span class="form-text">Enter a descriptive name for the component category</span>
+    </div>
+
+    <div class="expense-preview">
+      <h4>📊 Current Statistics</h4>
+      <div class="preview-grid">
+        <div class="preview-item">
+          <span class="preview-label">Total Expenses</span>
+          <span class="preview-value">₹{{ component.amount|floatformat:2 }}</span>
+        </div>
+        <div class="preview-item">
+          <span class="preview-label">Created On</span>
+          <span class="preview-value">{{ component.created_at|date:"M d, Y" }}</span>
+        </div>
+        <div class="preview-item">
+          <span class="preview-label">Last Updated</span>
+          <span class="preview-value">{{ component.updated_at|date:"M d, Y" }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">
+        ✓ Update Component
+      </button>
+      <a href="{% url 'manager_components' %}" class="btn btn-secondary">
+        ✕ Cancel
+      </a>
+    </div>
+  </form>
+</div>
+
+<div class="tips-card">
+  <h3>⚠️ Important Notes</h3>
+  <ul class="tips-list">
+    <li>Editing the component name will affect all associated expenses</li>
+    <li>The total expense amount is automatically calculated</li>
+    <li>You cannot delete a component that has associated expenses</li>
+    <li>Make sure the new name doesn't conflict with existing components</li>
+  </ul>
+</div>
+{% endblock %}

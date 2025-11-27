@@ -1,41 +1,47 @@
 {% extends 'base_dashboard.html' %}
+{% load static %}
+{% load custom_filters %}
 
 {% block title %}Add Component - {{ department.name }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components.css' %}">
+{% endblock %}
 
 {% block sidebar_links %}
 <ul class="nav-links">
   <li>
-    <a href="{% url 'manager_dashboard' %}" class="nav-link" data-page="overview">
+    <a href="{% url 'manager_dashboard' %}" class="nav-link">
       <span class="icon">📊</span>
       <span>Overview</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'manager_components' %}" class="nav-link active" data-page="components">
+    <a href="{% url 'manager_components' %}" class="nav-link active">
       <span class="icon">🧩</span>
       <span>Components</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="expense">
+    <a href="{% url 'manager_expenses' %}" class="nav-link">
       <span class="icon">💰</span>
-      <span>Expense</span>
+      <span>Expenses</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="add-expense">
+    <a href="{% url 'manager_add_expense' %}" class="nav-link">
       <span class="icon">➕</span>
       <span>Add Expense</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="request-budget">
+    <a href="{% url 'manager_request_budget' %}" class="nav-link">
       <span class="icon">📝</span>
       <span>Request Budget</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="history">
+    <a href="#" class="nav-link">
       <span class="icon">📜</span>
       <span>History</span>
     </a>
@@ -43,40 +49,50 @@
 </ul>
 {% endblock %}
 
-{% block page_title %}Add Component{% endblock %}
+{% block page_title %}Add Component - {{ department.name }}{% endblock %}
 
 {% block content %}
-<div class="form-container">
-  <div class="form-card">
-    <div class="form-header">
-      <h2>Create New Component</h2>
-      <p>Add a new component to {{ department.name }}</p>
-    </div>
-    
-    <form method="POST" action="{% url 'manager_add_component' %}" class="entity-form">
-      {% csrf_token %}
-      
-      <div class="form-group">
-        <label for="name">Component Name <span class="required">*</span></label>
-        <input type="text" id="name" name="name" class="form-control" required placeholder="Enter component name">
-      </div>
-      
-      <div class="form-group">
-        <label for="department">Department</label>
-        <input type="text" class="form-control" value="{{ department.name }}" disabled>
-      </div>
-      
-      <div class="form-group">
-        <label for="amount">Initial Amount (₹) <span class="optional">(Optional)</span></label>
-        <input type="number" id="amount" name="amount" class="form-control" step="0.01" min="0" placeholder="0.00">
-        <small class="form-text">You can add expenses to this component later</small>
-      </div>
-      
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Create Component</button>
-        <a href="{% url 'manager_components' %}" class="btn btn-secondary">Cancel</a>
-      </div>
-    </form>
+<div class="entity-form">
+  <div class="form-header">
+    <h2>Create New Component</h2>
+    <p>Add a new component category for {{ department.name }} department</p>
   </div>
+
+  <form method="post">
+    {% csrf_token %}
+    
+    <div class="form-group">
+      <label for="name">Component Name <span class="required">*</span></label>
+      <input 
+        type="text" 
+        id="name" 
+        name="name" 
+        class="form-control" 
+        placeholder="e.g., Office Supplies, Software Licenses, Travel" 
+        required
+        maxlength="255"
+      >
+      <span class="form-text">Enter a descriptive name for the component category</span>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">
+        ✓ Create Component
+      </button>
+      <a href="{% url 'manager_components' %}" class="btn btn-secondary">
+        ✕ Cancel
+      </a>
+    </div>
+  </form>
+</div>
+
+<div class="tips-card">
+  <h3>💡 Component Guidelines</h3>
+  <ul class="tips-list">
+    <li>Use clear and descriptive names for your components</li>
+    <li>Components help organize and track expenses by category</li>
+    <li>You can create multiple components for different expense types</li>
+    <li>Component names should be unique within your department</li>
+  </ul>
 </div>
 {% endblock %}

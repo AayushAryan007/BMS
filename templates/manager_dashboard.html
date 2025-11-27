@@ -1,42 +1,47 @@
 {% extends 'base_dashboard.html' %}
+{% load static %}
 {% load custom_filters %}
 
 {% block title %}Manager Dashboard{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/manager_dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'css/charts.css' %}">
+{% endblock %}
 
 {% block sidebar_links %}
 <ul class="nav-links">
   <li>
-    <a href="{% url 'manager_dashboard' %}" class="nav-link active" data-page="overview">
+    <a href="{% url 'manager_dashboard' %}" class="nav-link active">
       <span class="icon">📊</span>
       <span>Overview</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'manager_components' %}" class="nav-link" data-page="components">
+    <a href="{% url 'manager_components' %}" class="nav-link">
       <span class="icon">🧩</span>
       <span>Components</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'manager_expenses' %}" class="nav-link" data-page="expense">
+    <a href="{% url 'manager_expenses' %}" class="nav-link">
       <span class="icon">💰</span>
       <span>Expenses</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'manager_add_expense' %}" class="nav-link" data-page="add-expense">
+    <a href="{% url 'manager_add_expense' %}" class="nav-link">
       <span class="icon">➕</span>
       <span>Add Expense</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'manager_request_budget' %}" class="nav-link" data-page="request-budget">
+    <a href="{% url 'manager_request_budget' %}" class="nav-link">
       <span class="icon">📝</span>
       <span>Request Budget</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="history">
+    <a href="#" class="nav-link">
       <span class="icon">📜</span>
       <span>History</span>
     </a>
@@ -44,85 +49,249 @@
 </ul>
 {% endblock %}
 
-{% block page_title %}Manager Dashboard - {% if department %}{{ department.name }}{% else %}No Department{% endif %}{% endblock %}
+{% block page_title %}Manager Dashboard{% if department %} - {{ department.name }}{% endif %}{% endblock %}
 
 {% block content %}
-<div class="dashboard-content" id="content-area">
-  {% if department %}
-  <div class="department-info">
-    <h2>{{ department.name }} Department</h2>
-    <p>{{ current_month|date:"F Y" }}</p>
-  </div>
-  
-  <!-- Budget Overview Card -->
-  <div class="budget-overview-card">
-    <div class="budget-header">
-      <h3>💰 Current Month Budget</h3>
-      <span class="budget-month">{{ current_month|date:"F Y" }}</span>
+{% if not department %}
+<div class="alert alert-warning">
+  <h3>⚠️ No Department Assigned</h3>
+  <p>You are not currently assigned to any department. Please contact your administrator.</p>
+</div>
+{% else %}
+
+<!-- Stats Cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+      💰
     </div>
-    <div class="budget-stats-grid">
-      <div class="budget-stat">
-        <div class="budget-label">Total Budget</div>
-        <div class="budget-value total">₹{{ total_budget|floatformat:2 }}</div>
-      </div>
-      <div class="budget-stat">
-        <div class="budget-label">Total Expenses</div>
-        <div class="budget-value expenses">₹{{ total_expenses|floatformat:2 }}</div>
-      </div>
-      <div class="budget-stat">
-        <div class="budget-label">Available Budget</div>
-        <div class="budget-value available {% if available_budget < 0 %}negative{% endif %}">
-          ₹{{ available_budget|floatformat:2 }}
-        </div>
-      </div>
-      <div class="budget-stat">
-        <div class="budget-label">Usage</div>
-        <div class="budget-value">
-          {{ usage_percent|default:"0" }}%
-        </div>
-      </div>
+    <div class="stat-info">
+      <h3>Current Budget</h3>
+      <p class="stat-value">₹{{ current_budget|floatformat:2 }}</p>
+      <span class="stat-label">This Month</span>
     </div>
-    <div class="budget-progress">
-      <div class="progress-bar">
-        <div class="progress-fill" style="--width: {{ usage_percent|default:'0' }}%"></div>
-      </div>
-    </div>
-    {% if total_budget == 0 %}
-    <div class="budget-alert">
-      ⚠️ No budget allocated for this month! Please contact admin.
-    </div>
-    {% elif available_budget < 0 %}
-    <div class="budget-alert">
-      ⚠️ Budget exceeded! Please request additional budget.
-    </div>
-    {% elif available_budget < total_budget|multiply:0.2 %}
-    <div class="budget-warning">
-      ⚠️ Low budget remaining. Consider requesting increment.
-    </div>
-    {% endif %}
   </div>
 
-  <div class="recent-activity">
-    <h2>Recent Components</h2>
-    {% if recent_components %}
-    <div class="activity-list">
-      {% for component in recent_components %}
-      <div class="activity-item">
-        <span class="activity-time">{{ component.created_at|timesince }} ago</span>
-        <span class="activity-text">{{ component.name }} - ₹{{ component.amount }}</span>
-      </div>
-      {% endfor %}
+  <div class="stat-card">
+    <div class="stat-icon" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+      📊
     </div>
-    {% else %}
-    <p class="no-data">No components found for your department.</p>
-    {% endif %}
+    <div class="stat-info">
+      <h3>Total Expenses</h3>
+      <p class="stat-value">₹{{ current_month_total|floatformat:2 }}</p>
+      <span class="stat-label">{{ budget_percentage|floatformat:1 }}% Used</span>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+      💵
+    </div>
+    <div class="stat-info">
+      <h3>Remaining Budget</h3>
+      <p class="stat-value">₹{{ remaining_budget|floatformat:2 }}</p>
+      <span class="stat-label">Available</span>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">
+      🧩
+    </div>
+    <div class="stat-info">
+      <h3>Components</h3>
+      <p class="stat-value">{{ components_count }}</p>
+      <span class="stat-label">Active Categories</span>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Section -->
+<div class="charts-container">
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>💸 Expense Distribution by Component</h3>
+      <p>Current month breakdown</p>
+    </div>
+    <div class="chart-wrapper">
+      <canvas id="expensePieChart"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-card chart-card-wide">
+    <div class="chart-header">
+      <h3>📈 Expense Trends (Last 6 Months)</h3>
+      <p>Component-wise spending over time</p>
+    </div>
+    <div class="chart-wrapper">
+      <canvas id="expenseLineChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Expenses -->
+<div class="recent-section">
+  <div class="section-header">
+    <h3>📋 Recent Expenses</h3>
+    <a href="{% url 'manager_expenses' %}" class="view-all-link">View All →</a>
+  </div>
+  
+  {% if recent_expenses %}
+  <div class="expenses-list">
+    {% for expense in recent_expenses %}
+    <div class="expense-item">
+      <div class="expense-icon">💳</div>
+      <div class="expense-details">
+        <h4>{{ expense.component.name }}</h4>
+        <p>{{ expense.description|default:"No description" }}</p>
+        <span class="expense-date">{{ expense.expense_date|date:"M d, Y" }}</span>
+      </div>
+      <div class="expense-amount">
+        ₹{{ expense.amount|floatformat:2 }}
+      </div>
+    </div>
+    {% endfor %}
   </div>
   {% else %}
-  <div class="no-department-message">
-    <div class="warning-icon">⚠️</div>
-    <h2>No Department Assigned</h2>
-    <p>You are not assigned to any department. Please contact the administrator.</p>
+  <div class="no-data">
+    <p>No recent expenses found.</p>
   </div>
   {% endif %}
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Parse data safely
+    const pieLabels = JSON.parse('{{ pie_labels|safe|escapejs }}');
+    const pieData = JSON.parse('{{ pie_data|safe|escapejs }}');
+    const lineLabels = JSON.parse('{{ line_labels|safe|escapejs }}');
+    const lineDatasets = JSON.parse('{{ line_datasets|safe|escapejs }}');
+    
+    console.log('Pie Labels:', pieLabels);
+    console.log('Pie Data:', pieData);
+    console.log('Line Labels:', lineLabels);
+    console.log('Line Datasets:', lineDatasets);
+
+    // Pie Chart
+    const pieCtx = document.getElementById('expensePieChart');
+    if (pieCtx && pieLabels.length > 0 && pieData.length > 0) {
+        new Chart(pieCtx, {
+            type: 'pie',
+            data: {
+                labels: pieLabels,
+                datasets: [{
+                    data: pieData,
+                    backgroundColor: [
+                        '#3498db',
+                        '#e74c3c',
+                        '#2ecc71',
+                        '#f39c12',
+                        '#9b59b6',
+                        '#1abc9c',
+                        '#34495e',
+                        '#e67e22'
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            font: {
+                                size: 12
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.parsed || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return label + ': ₹' + value.toFixed(2) + ' (' + percentage + '%)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    } else {
+        console.warn('No data available for pie chart');
+    }
+
+    // Line Chart
+    const lineCtx = document.getElementById('expenseLineChart');
+    if (lineCtx && lineLabels.length > 0 && lineDatasets.length > 0) {
+        new Chart(lineCtx, {
+            type: 'line',
+            data: {
+                labels: lineLabels,
+                datasets: lineDatasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            font: {
+                                size: 12
+                            },
+                            usePointStyle: true
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                label += '₹' + context.parsed.y.toFixed(2);
+                                return label;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₹' + value.toFixed(0);
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    } else {
+        console.warn('No data available for line chart');
+    }
+});
+</script>
+
+{% endif %}
 {% endblock %}

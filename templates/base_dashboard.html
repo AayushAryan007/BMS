@@ -1,56 +1,66 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}Dashboard{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
-  </head>
-  <body>
-    <div class="dashboard-container">
-      <!-- Sidebar -->
-      <aside class="sidebar">
-        <div class="sidebar-header">
-          <h2>BMS</h2>
-          <p class="user-role">{{ role|title }}</p>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/charts.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <div class="dashboard-container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2>BMS</h2>
+        <p class="user-role">{{ role|upper }}</p>
+      </div>
+      
+      <nav class="sidebar-nav">
+        {% block sidebar_links %}
+        <!-- Sidebar links will be inserted here -->
+        {% endblock %}
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="username">{{ user.get_full_name|default:user.username }}</div>
+          <div class="user-email">{{ user.email }}</div>
         </div>
+        <a href="{% url 'logout' %}" class="logout-btn">Logout</a>
+      </div>
+    </aside>
 
-        <nav class="sidebar-nav">{% block sidebar_links %} {% endblock %}</nav>
-
-        <div class="sidebar-footer">
-          <div class="user-info">
-            <p class="username">{{ user.username }}</p>
-            <p class="user-email">{{ user.email }}</p>
-          </div>
-          <a href="{% url 'logout' %}" class="logout-btn">
-            <span>Logout</span>
-          </a>
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="content-header">
+        <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+        <div class="user-display">
+          Welcome, <strong>{{ user.username }}</strong>
         </div>
-      </aside>
+      </header>
 
-      <!-- Main Content -->
-      <main class="main-content">
-        <header class="content-header">
-          <h1>{% block page_title %}Dashboard{% endblock %}</h1>
-          <div class="user-display">
-            <span>Welcome, {{ user.get_full_name|default:user.username }}</span>
-          </div>
-        </header>
-
-        <!-- Messages -->
-        {% if messages %}
-        <div class="messages">
-          {% for message in messages %}
-          <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-          {% endfor %}
+      <!-- Messages -->
+      {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">
+          {{ message }}
         </div>
-        {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
 
-        <div class="content-body">{% block content %} {% endblock %}</div>
-      </main>
-    </div>
+      <div class="content-body">
+        {% block content %}
+        <!-- Page content will be inserted here -->
+        {% endblock %}
+      </div>
+    </main>
+  </div>
 
-    <script src="{% static 'js/dashboard.js' %}"></script>
-  </body>
+  {% block extra_js %}{% endblock %}
+</body>
 </html>

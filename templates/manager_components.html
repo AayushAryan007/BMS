@@ -1,41 +1,47 @@
 {% extends 'base_dashboard.html' %}
+{% load static %}
+{% load custom_filters %}
 
 {% block title %}Components - {{ department.name }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components.css' %}">
+{% endblock %}
 
 {% block sidebar_links %}
 <ul class="nav-links">
   <li>
-    <a href="{% url 'manager_dashboard' %}" class="nav-link" data-page="overview">
+    <a href="{% url 'manager_dashboard' %}" class="nav-link">
       <span class="icon">📊</span>
       <span>Overview</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'manager_components' %}" class="nav-link active" data-page="components">
+    <a href="{% url 'manager_components' %}" class="nav-link active">
       <span class="icon">🧩</span>
       <span>Components</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="expense">
+    <a href="{% url 'manager_expenses' %}" class="nav-link">
       <span class="icon">💰</span>
-      <span>Expense</span>
+      <span>Expenses</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="add-expense">
+    <a href="{% url 'manager_add_expense' %}" class="nav-link">
       <span class="icon">➕</span>
       <span>Add Expense</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="request-budget">
+    <a href="{% url 'manager_request_budget' %}" class="nav-link">
       <span class="icon">📝</span>
       <span>Request Budget</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="history">
+    <a href="#" class="nav-link">
       <span class="icon">📜</span>
       <span>History</span>
     </a>
@@ -43,69 +49,63 @@
 </ul>
 {% endblock %}
 
-{% block page_title %}{{ department.name }} - Components{% endblock %}
+{% block page_title %}Components - {{ department.name }}{% endblock %}
 
 {% block content %}
-<div class="components-container">
-  <div class="page-header">
-    <h1>Department Components</h1>
+<div class="entity-list">
+  <div class="list-header">
+    <h2>Department Components</h2>
     <a href="{% url 'manager_add_component' %}" class="btn btn-primary">
-      <span class="icon">➕</span> Add New Component
+      <span>➕</span>
+      Add Component
     </a>
   </div>
 
   {% if components %}
-  <div class="department-section">
-    <div class="components-table">
-      <table>
-        <thead>
-          <tr>
-            <th>Component Name</th>
-            <th>Initial Amount (₹)</th>
-            <th>Total Expenses (₹)</th>
-            <th>Created Date</th>
-            <th>Last Updated</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for component in components %}
-          <tr>
-            <td>
-              <div class="component-name">
-                <span class="component-icon">🧩</span>
-                {{ component.name }}
-              </div>
-            </td>
-            <td class="amount">₹{{ component.amount|floatformat:2 }}</td>
-            <td class="amount">₹{{ component.total_expenses|floatformat:2|default:"0.00" }}</td>
-            <td>{{ component.created_at|date:"M d, Y" }}</td>
-            <td>{{ component.updated_at|date:"M d, Y" }}</td>
-            <td>
-              <div class="action-buttons">
-                <a href="#" class="btn-action btn-view" title="View Details">👁️</a>
-                <a href="#" class="btn-action btn-edit" title="Edit">✏️</a>
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Component Name</th>
+        <th>Total Expense Amount</th>
+        <th>Created At</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for component in components %}
+      <tr>
+        <td data-label="Component Name"><strong>{{ component.name }}</strong></td>
+        <td data-label="Total Amount">₹{{ component.amount|floatformat:2 }}</td>
+        <td data-label="Created At">{{ component.created_at|date:"M d, Y" }}</td>
+        <td data-label="Actions" class="actions">
+          <a href="{% url 'manager_edit_component' component.id %}" class="btn btn-edit">
+            ✏️ Edit
+          </a>
+          <form method="post" action="{% url 'manager_delete_component' component.id %}" onsubmit="return confirm('Are you sure you want to delete this component?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-delete">
+              🗑️ Delete
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
   {% else %}
-  <div class="no-data-message">
-    <span class="no-data-icon">📭</span>
-    <h3>No Components Found</h3>
-    <p>You haven't created any components for your department yet.</p>
-    <a href="{% url 'manager_add_component' %}" class="btn btn-primary">Create First Component</a>
+  <div class="no-data">
+    <p>No components found for your department. Create your first component to get started!</p>
   </div>
   {% endif %}
+</div>
 
-  <div class="back-button-container">
-    <a href="{% url 'manager_dashboard' %}" class="btn btn-secondary">
-      <span class="icon">◀</span> Back to Dashboard
-    </a>
-  </div>
+<div class="tips-card">
+  <h3>💡 About Components</h3>
+  <ul class="tips-list">
+    <li>Components are categories for organizing your department's expenses</li>
+    <li>Each component tracks total expenses under that category</li>
+    <li>You can add, edit, or delete components as needed</li>
+    <li>All expenses must be linked to a component</li>
+  </ul>
 </div>
 {% endblock %}
