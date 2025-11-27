@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal, InvalidOperation
+from django.utils import timezone
 from .decorators import role_required
 from .models import Department, UserProfile
 from finance.models import Component, Budget, Expense, BudgetRequest
@@ -73,18 +74,14 @@ def user_login(request):
     if request.method == 'POST':
         username = request.POST.get('username')
         password = request.POST.get('password')
+        user = authenticate(request, username=username, password=password)
         
-        if not all([username, password]):
-            messages.error(request, 'Please enter both username and password.')
+        if user is not None:
+            login(request, user)
+            # Redirect based on role
+            return redirect('manager_dashboard')  # or your appropriate dashboard
         else:
-            user = authenticate(request, username=username, password=password)
-            
-            if user is not None:
-                login(request, user)
-                messages.success(request, f'Welcome back, {user.username}!')
-                return redirect('login_redirect')
-            else:
-                messages.error(request, 'Invalid username or password.')
+            messages.error(request, 'Invalid username or password')
     
     return render(request, 'login.html')
 
@@ -128,39 +125,42 @@ def admin_dashboard(request):
 @login_required
 @role_required(['admin'])
 def all_entities(request):
-    """Display all entities - Users, Components, Departments"""
+    """Admin view all entities"""
     
-    # User statistics
-    users_count = User.objects.count()
-    admin_count = UserProfile.objects.filter(role='admin').count()
-    manager_count = UserProfile.objects.filter(role='manager').count()
+    # Count departments with assigned users
+    departments_with_users = Department.objects.filter(userprofiles__isnull=False).distinct().count()
     
-    # Component statistics
-    components_count = Component.objects.count()
-    total_component_value = Component.objects.aggregate(total=Sum('amount'))['total'] or 0
-    component_departments = Component.objects.values('department').distinct().count()
+    # Count users by role
+    admins_count = User.objects.filter(userprofile__role='admin').count()
+    managers_count = User.objects.filter(userprofile__role='manager').count()
+    accountants_count = User.objects.filter(userprofile__role='accountant').count()
     
-    # Department statistics
-    departments_count = Department.objects.count()
-    departments_with_users = Department.objects.filter(userprofile__isnull=False).distinct().count()
-    departments_with_components = Department.objects.filter(components__isnull=False).distinct().count()
+    # Get all departments with manager count
+    departments = Department.objects.all()
+    for dept in departments:
+        dept.manager_count = dept.userprofiles.filter(role='manager').count()
+        dept.assigned_managers = dept.get_managers()
     
-    # Get all departments with their components
-    departments_with_components_list = Department.objects.prefetch_related('components').all()
+    # Count total components and budgets
+    total_components = Component.objects.count()
+    total_budgets = Budget.objects.count()
+    total_expenses = Expense.objects.count()
+    total_budget_requests = BudgetRequest.objects.count()
     
     context = {
         'user': request.user,
         'role': request.user.userprofile.role,
-        'users_count': users_count,
-        'admin_count': admin_count,
-        'manager_count': manager_count,
-        'components_count': components_count,
-        'total_component_value': total_component_value,
-        'component_departments': component_departments,
-        'departments_count': departments_count,
+        'total_departments': Department.objects.count(),
         'departments_with_users': departments_with_users,
-        'departments_with_components': departments_with_components,
-        'departments_with_components_list': departments_with_components_list,
+        'total_users': User.objects.exclude(is_superuser=True).count(),
+        'admins_count': admins_count,
+        'managers_count': managers_count,
+        'accountants_count': accountants_count,
+        'total_components': total_components,
+        'total_budgets': total_budgets,
+        'total_expenses': total_expenses,
+        'total_budget_requests': total_budget_requests,
+        'departments': departments,
     }
     
     return render(request, 'all_entities.html', context)
@@ -615,47 +615,102 @@ def manager_request_budget(request):
 @login_required
 @role_required(['admin'])
 def admin_budget(request):
-    """Admin view and create budgets"""
-    
+    current_month = timezone.now().strftime('%Y-%m')
+
     if request.method == 'POST':
         department_id = request.POST.get('department')
-        amount = request.POST.get('amount')
-        budget_type = request.POST.get('budget_type')
-        month = request.POST.get('month')
-        notes = request.POST.get('notes', '')
-        
-        try:
-            department = Department.objects.get(id=department_id)
-            # Convert month string to date (YYYY-MM to YYYY-MM-01)
-            month_date = date.fromisoformat(month + '-01')
-            
-            Budget.objects.create(
-                department=department,
-                amount=amount,
-                budget_type=budget_type,
-                month=month_date,
-                notes=notes,
-                created_by=request.user
-            )
-            messages.success(request, f'Budget of ₹{amount} created successfully for {department.name}!')
+        budget_type = request.POST.get('budget_type')  # 'monthly' or 'incremental'
+        amount_raw = request.POST.get('amount')
+
+        if not department_id or not budget_type or not amount_raw:
+            messages.error(request, 'All fields are required.')
             return redirect('admin_budget')
+
+        try:
+            amount = Decimal(amount_raw).quantize(Decimal('0.01'))
+            department = Department.objects.get(id=department_id)
+
+            if budget_type == 'monthly':
+                # Replace (override) the base monthly budget record for this month
+                Budget.objects.update_or_create(
+                    department=department,
+                    budget_type='monthly',
+                    month=current_month,
+                    defaults={'amount': amount}
+                )
+                messages.success(request, f'Monthly budget set to ₹{amount} for {department.name} ({current_month}).')
+
+            elif budget_type == 'incremental':
+                # Create a separate increment record; do NOT modify the base
+                Budget.objects.create(
+                    department=department,
+                    budget_type='increment',
+                    month=current_month,
+                    amount=amount
+                )
+                messages.success(request, f'Increment ₹{amount} added for {department.name} ({current_month}).')
+
+            return redirect('admin_budget')
+
         except Department.DoesNotExist:
             messages.error(request, 'Invalid department selected.')
+        except (InvalidOperation, ValueError):
+            messages.error(request, 'Invalid amount format.')
         except Exception as e:
-            messages.error(request, f'Error creating budget: {str(e)}')
-    
-    # Get all budgets grouped by department
+            messages.error(request, f'Error creating budget: {e}')
+        return redirect('admin_budget')
+
     departments = Department.objects.all()
-    budgets = Budget.objects.select_related('department', 'created_by').all()
-    
+    department_budgets = []
+
+    for dept in departments:
+        base_amount = Budget.objects.filter(
+            department=dept,
+            budget_type='monthly',
+            month=current_month
+        ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+        increment_amount = Budget.objects.filter(
+            department=dept,
+            budget_type='increment',
+            month=current_month
+        ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+        total_budget = base_amount + increment_amount
+
+        total_expenses = Expense.objects.filter(
+            component__department=dept,
+            expense_date__startswith=current_month  # if expense_date is DateField this still works (YYYY-MM match)
+        ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+        remaining = total_budget - total_expenses
+
+        if total_budget > 0:
+            percentage_used_actual = (total_expenses / total_budget) * 100
+            percentage_used_capped = min(max(percentage_used_actual, 0), 100)
+        else:
+            percentage_used_actual = Decimal('0')
+            percentage_used_capped = Decimal('0')
+
+        department_budgets.append({
+            'department': dept,
+            'budget_amount': total_budget,
+            'base_amount': base_amount,
+            'increment_amount': increment_amount,
+            'total_expenses': total_expenses,
+            'remaining': remaining,
+            'percentage_used': percentage_used_capped,
+            'actual_percentage': percentage_used_actual,
+            'month': current_month,
+        })
+
     context = {
         'user': request.user,
         'role': request.user.userprofile.role,
         'departments': departments,
-        'budgets': budgets,
-        'current_month': date.today().replace(day=1),
+        'department_budgets': department_budgets,
+        'current_month': current_month,
     }
-    
     return render(request, 'admin_budget.html', context)
 
 
@@ -922,14 +977,13 @@ def manager_delete_expense(request, expense_id):
 @role_required(['admin'])
 def admin_departments(request):
     """Admin view all departments"""
-    departments = Department.objects.annotate(
-        users_count=Count('userprofile'),
-        components_count=Count('components')
-    ).all()
+    departments = Department.objects.all().order_by('-created_at')
+    
+    # Add managers to each department
+    for dept in departments:
+        dept.assigned_managers = dept.get_managers()
     
     context = {
-        'user': request.user,
-        'role': request.user.userprofile.role,
         'departments': departments,
     }
     
@@ -942,23 +996,44 @@ def admin_add_department(request):
     """Admin add new department"""
     if request.method == 'POST':
         name = request.POST.get('name', '').strip()
+        code = request.POST.get('code', '').strip()
         description = request.POST.get('description', '').strip()
+        selected_managers = request.POST.getlist('managers')
         
         if not name:
             messages.error(request, 'Department name is required.')
-        elif Department.objects.filter(name=name).exists():
-            messages.error(request, f'Department "{name}" already exists.')
         else:
             try:
-                Department.objects.create(name=name, description=description)
+                # Create department
+                department = Department.objects.create(
+                    name=name,
+                    code=code if code else None,
+                    description=description if description else None
+                )
+                
+                # Assign selected managers to this department
+                if selected_managers:
+                    for manager_id in selected_managers:
+                        try:
+                            user = User.objects.get(id=manager_id)
+                            profile = user.userprofile
+                            if profile.role == 'manager':
+                                profile.department = department
+                                profile.save()
+                        except (User.DoesNotExist, UserProfile.DoesNotExist):
+                            pass
+                
                 messages.success(request, f'Department "{name}" created successfully!')
                 return redirect('admin_departments')
+                
             except Exception as e:
                 messages.error(request, f'Error creating department: {str(e)}')
     
+    # Get all managers with their department info
+    manager_users = User.objects.filter(userprofile__role='manager').select_related('userprofile__department')
+    
     context = {
-        'user': request.user,
-        'role': request.user.userprofile.role,
+        'managers': manager_users,
     }
     
     return render(request, 'admin_add_department.html', context)
@@ -972,26 +1047,47 @@ def admin_edit_department(request, department_id):
     
     if request.method == 'POST':
         name = request.POST.get('name', '').strip()
+        code = request.POST.get('code', '').strip()
         description = request.POST.get('description', '').strip()
+        selected_managers = request.POST.getlist('managers')
         
         if not name:
             messages.error(request, 'Department name is required.')
-        elif Department.objects.filter(name=name).exclude(id=department_id).exists():
-            messages.error(request, f'Department "{name}" already exists.')
         else:
             try:
+                # Update department info
                 department.name = name
-                department.description = description
+                department.code = code if code else None
+                department.description = description if description else None
                 department.save()
+                
+                # First, unassign all current managers from this department
+                UserProfile.objects.filter(department=department, role='manager').update(department=None)
+                
+                # Then assign selected managers
+                if selected_managers:
+                    for manager_id in selected_managers:
+                        try:
+                            user = User.objects.get(id=manager_id)
+                            profile = user.userprofile
+                            if profile.role == 'manager' and (not profile.department or profile.department.id == department.id):
+                                profile.department = department
+                                profile.save()
+                        except (User.DoesNotExist, UserProfile.DoesNotExist):
+                            pass
+                
                 messages.success(request, f'Department "{name}" updated successfully!')
                 return redirect('admin_departments')
+                
             except Exception as e:
                 messages.error(request, f'Error updating department: {str(e)}')
     
+    # Get all managers with their department info
+    manager_users = User.objects.filter(userprofile__role='manager').select_related('userprofile__department')
+    
     context = {
-        'user': request.user,
-        'role': request.user.userprofile.role,
         'department': department,
+        'managers': manager_users,
     }
     
     return render(request, 'admin_edit_department.html', context)
@@ -1042,41 +1138,64 @@ def admin_add_user(request):
         username = request.POST.get('username', '').strip()
         email = request.POST.get('email', '').strip()
         password = request.POST.get('password')
+        confirm_password = request.POST.get('confirm_password')
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
-        role = request.POST.get('role')
+        user_type = request.POST.get('user_type')
         department_id = request.POST.get('department')
         
-        if not all([username, email, password, role]):
-            messages.error(request, 'All required fields must be filled.')
+        # Validation - only username, password, and user_type are required
+        if not username:
+            messages.error(request, 'Username is required.')
+        elif not password:
+            messages.error(request, 'Password is required.')
+        elif not confirm_password:
+            messages.error(request, 'Please confirm your password.')
+        elif password != confirm_password:
+            messages.error(request, 'Passwords do not match.')
+        elif len(password) < 6:
+            messages.error(request, 'Password must be at least 6 characters long.')
+        elif not user_type:
+            messages.error(request, 'User type is required.')
         elif User.objects.filter(username=username).exists():
             messages.error(request, f'Username "{username}" already exists.')
-        elif User.objects.filter(email=email).exists():
+        elif email and User.objects.filter(email=email).exists():
             messages.error(request, f'Email "{email}" already registered.')
         else:
             try:
+                # Create user with optional email
                 user = User.objects.create_user(
                     username=username,
-                    email=email,
+                    email=email if email else '',  # Empty string if no email
                     password=password,
                     first_name=first_name,
                     last_name=last_name
                 )
                 
+                # Get department if provided
                 department = None
                 if department_id:
-                    department = Department.objects.get(id=department_id)
+                    try:
+                        department = Department.objects.get(id=department_id)
+                    except Department.DoesNotExist:
+                        messages.error(request, 'Invalid department selected.')
+                        user.delete()  # Rollback user creation
+                        return render(request, 'admin_add_user.html', {
+                            'user': request.user,
+                            'role': request.user.userprofile.role,
+                            'departments': Department.objects.all(),
+                        })
                 
+                # Create user profile
                 UserProfile.objects.create(
                     user=user,
-                    role=role,
+                    role=user_type,
                     department=department
                 )
                 
                 messages.success(request, f'User "{username}" created successfully!')
                 return redirect('admin_users')
-            except Department.DoesNotExist:
-                messages.error(request, 'Invalid department selected.')
+                
             except Exception as e:
                 messages.error(request, f'Error creating user: {str(e)}')
     

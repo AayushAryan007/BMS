@@ -1,9 +1,45 @@
 from django.db import models
-from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.db.models import Sum
+from django.contrib.auth.models import User
 from userapp.models import Department
 from datetime import date
+
+def current_month():
+    return timezone.now().strftime('%Y-%m')
+
+class Budget(models.Model):
+    BUDGET_TYPES = (
+        ('monthly', 'Monthly Base'),
+        ('increment', 'Increment'),
+    )
+    department = models.ForeignKey(Department, on_delete=models.CASCADE)
+    budget_type = models.CharField(max_length=20, choices=BUDGET_TYPES)
+    month = models.CharField(max_length=7, default=current_month)  # YYYY-MM
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['department', 'month']),
+        ]
+
+    def __str__(self):
+        return f"{self.department.name} / {self.month} / {self.budget_type} / ₹{self.amount}"
+
+    @staticmethod
+    def get_total_budget_for_month(department, month_date):
+        ym = month_date.strftime('%Y-%m')
+        total = Budget.objects.filter(department=department, month=ym).aggregate(total=Sum('amount'))['total'] or 0
+        return total
+
+    @staticmethod
+    def get_available_budget(department, month_date):
+        total_budget = Budget.get_total_budget_for_month(department, month_date)
+        total_expenses = Expense.get_total_expenses_for_month(department, month_date)
+        return total_budget - total_expenses
+
 
 class Component(models.Model):
     name = models.CharField(max_length=255)
@@ -19,47 +55,6 @@ class Component(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.department.name} (₹{self.amount})"
-
-
-class Budget(models.Model):
-    BUDGET_TYPE_CHOICES = [
-        ('monthly', 'Monthly Budget'),
-        ('increment', 'Budget Increment'),
-    ]
-    
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='budgets')
-    amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="Budget amount")
-    budget_type = models.CharField(max_length=20, choices=BUDGET_TYPE_CHOICES, default='monthly')
-    month = models.DateField(help_text="Budget for which month (YYYY-MM-01)")
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='created_budgets')
-    created_at = models.DateTimeField(auto_now_add=True)
-    notes = models.TextField(blank=True, help_text="Additional notes or reason for budget")
-
-    class Meta:
-        ordering = ['-month', '-created_at']
-        verbose_name = 'Budget'
-        verbose_name_plural = 'Budgets'
-
-    def __str__(self):
-        return f"{self.department.name} - {self.month.strftime('%B %Y')} - ₹{self.amount} ({self.budget_type})"
-    
-    @staticmethod
-    def get_total_budget_for_month(department, month_date):
-        """Get total budget (monthly + increments) for a department in a specific month"""
-        budgets = Budget.objects.filter(
-            department=department,
-            month__year=month_date.year,
-            month__month=month_date.month
-        )
-        total = budgets.aggregate(total=Sum('amount'))['total'] or 0
-        return total
-    
-    @staticmethod
-    def get_available_budget(department, month_date):
-        """Get remaining budget after expenses"""
-        total_budget = Budget.get_total_budget_for_month(department, month_date)
-        total_expenses = Expense.get_total_expenses_for_month(department, month_date)
-        return total_budget - total_expenses
 
 
 class Expense(models.Model):

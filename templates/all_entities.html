@@ -23,8 +23,8 @@
     </a>
   </li>
   <li>
-    <a href="{% url 'admin_requests' %}" class="nav-link" data-page="requests">
-      <span class="icon">📬</span>
+    <a href="{% url 'admin_budget_requests' %}" class="nav-link" data-page="requests">
+      <span class="icon">📝</span>
       <span>Requests</span>
     </a>
   </li>
@@ -42,80 +42,179 @@
 {% block content %}
 <div class="entities-container">
   <div class="entities-grid">
-    <div class="entity-card">
-      <div class="entity-header">
-        <div class="entity-icon">👥</div>
-        <h2>Users</h2>
-      </div>
-      <div class="entity-stats">
-        <div class="stat-item">
-          <span class="stat-label">Total Users</span>
-          <span class="stat-value">{{ users_count }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">Admins</span>
-          <span class="stat-value">{{ admin_count }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">Managers</span>
-          <span class="stat-value">{{ manager_count }}</span>
-        </div>
-      </div>
-      <div class="entity-actions">
-        <a href="#" class="btn btn-primary">View All Users</a>
-        <a href="#" class="btn btn-secondary">Add User</a>
-      </div>
-    </div>
-
-    <div class="entity-card">
-      <div class="entity-header">
-        <div class="entity-icon">🧩</div>
-        <h2>Components</h2>
-      </div>
-      <div class="entity-stats">
-        <div class="stat-item">
-          <span class="stat-label">Total Components</span>
-          <span class="stat-value">{{ components_count }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">Total Value</span>
-          <span class="stat-value">₹{{ total_component_value }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">Departments</span>
-          <span class="stat-value">{{ component_departments }}</span>
-        </div>
-      </div>
-      <div class="entity-actions">
-        <a href="{% url 'view_components' %}" class="btn btn-primary">View All Components</a>
-        <a href="{% url 'add_component' %}" class="btn btn-secondary">Add Component</a>
-      </div>
-    </div>
-
+    <!-- Departments Card -->
     <div class="entity-card">
       <div class="entity-header">
         <div class="entity-icon">🏢</div>
-        <h2>Departments</h2>
+        <h3>Departments</h3>
       </div>
       <div class="entity-stats">
         <div class="stat-item">
-          <span class="stat-label">Total Departments</span>
+          <span class="stat-label">Total</span>
           <span class="stat-value">{{ departments_count }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">With Users</span>
-          <span class="stat-value">{{ departments_with_users }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">With Components</span>
-          <span class="stat-value">{{ departments_with_components }}</span>
         </div>
       </div>
       <div class="entity-actions">
-        <a href="#" class="btn btn-primary">View All Departments</a>
-        <a href="#" class="btn btn-secondary">Add Department</a>
+        <a href="{% url 'admin_departments' %}" class="btn btn-primary">View & Manage</a>
+        <a href="{% url 'admin_add_department' %}" class="btn btn-secondary">Add New</a>
+      </div>
+    </div>
+
+    <!-- Users Card -->
+    <div class="entity-card">
+      <div class="entity-header">
+        <div class="entity-icon">👥</div>
+        <h3>Users</h3>
+      </div>
+      <div class="entity-stats">
+        <div class="stat-item">
+          <span class="stat-label">Total</span>
+          <span class="stat-value">{{ users_count }}</span>
+        </div>
+      </div>
+      <div class="entity-actions">
+        <a href="{% url 'admin_users' %}" class="btn btn-primary">View & Manage</a>
+        <a href="{% url 'admin_add_user' %}" class="btn btn-secondary">Add New</a>
+      </div>
+    </div>
+
+    <!-- Components Card -->
+    <div class="entity-card">
+      <div class="entity-header">
+        <div class="entity-icon">🧩</div>
+        <h3>Components</h3>
+      </div>
+      <div class="entity-stats">
+        <div class="stat-item">
+          <span class="stat-label">Total</span>
+          <span class="stat-value">{{ components_count }}</span>
+        </div>
+      </div>
+      <div class="entity-actions">
+        <a href="{% url 'view_components' %}" class="btn btn-primary">View & Manage</a>
+        <a href="{% url 'add_component' %}" class="btn btn-secondary">Add New</a>
       </div>
     </div>
   </div>
 </div>
+
+<style>
+.entities-container {
+  padding: 20px;
+}
+
+.entities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.entity-card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.1);
+  padding: 28px 24px;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.entity-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 8px 24px rgba(52, 152, 219, 0.2);
+}
+
+.entity-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #f0f3f5;
+  padding-bottom: 16px;
+}
+
+.entity-icon {
+  font-size: 36px;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.entity-header h3 {
+  margin: 0;
+  font-size: 22px;
+  color: #2c3e50;
+  font-weight: 700;
+}
+
+.entity-stats {
+  margin-bottom: 20px;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #7f8c8d;
+  font-weight: 600;
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #3498db;
+}
+
+.entity-actions {
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+}
+
+.btn {
+  padding: 12px 20px;
+  border-radius: 8px;
+  text-decoration: none;
+  text-align: center;
+  font-weight: 600;
+  transition: transform 0.2s, box-shadow 0.2s;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.3);
+}
+
+.btn-secondary {
+  background: #ecf0f1;
+  color: #2c3e50;
+}
+
+.btn-secondary:hover {
+  background: #d5dbdb;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+  .entities-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
 {% endblock %}

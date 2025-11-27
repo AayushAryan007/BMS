@@ -563,3 +563,10 @@ body {
     padding: 15px;
   }
 }
+/* Add to your existing extra_css or global stylesheet */
+.alert {
+  position: relative;
+  padding: 14px 18px;
+  border-radius: 8px;
+  margin: 8px 0;
+}

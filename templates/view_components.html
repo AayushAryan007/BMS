@@ -1,35 +1,363 @@
 {% extends 'base_dashboard.html' %}
+{% load static %}
 
-{% block title %}All Components - Admin Dashboard{% endblock %}
+{% block title %}Components - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.components-container {
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 28px 32px;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+}
+
+.page-header h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  transition: all 0.3s ease;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-primary {
+  background: #fff;
+  color: #667eea;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+}
+
+.btn-secondary {
+  background: #ecf0f1;
+  color: #2c3e50;
+}
+
+.btn-secondary:hover {
+  background: #d5dbdb;
+  transform: translateY(-2px);
+}
+
+.department-section {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.1);
+  overflow: hidden;
+  margin-bottom: 32px;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.department-section:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(52, 152, 219, 0.15);
+}
+
+.department-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 24px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.department-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dept-icon {
+  font-size: 28px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.department-title h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.department-stats {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.badge.total {
+  background: rgba(255, 255, 255, 0.95);
+  color: #667eea;
+  font-weight: 700;
+}
+
+.components-table {
+  overflow-x: auto;
+}
+
+.components-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.components-table thead {
+  background: linear-gradient(to right, #f8f9fa, #e9ecef);
+}
+
+.components-table th {
+  padding: 16px 20px;
+  text-align: left;
+  font-weight: 700;
+  color: #2c3e50;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.components-table tbody tr {
+  transition: background 0.2s ease;
+  border-bottom: 1px solid #f0f3f5;
+}
+
+.components-table tbody tr:hover {
+  background: #f8f9fa;
+}
+
+.components-table td {
+  padding: 16px 20px;
+  color: #2c3e50;
+  font-size: 15px;
+}
+
+.component-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.component-icon {
+  font-size: 20px;
+}
+
+.amount {
+  font-weight: 700;
+  color: #27ae60;
+  font-size: 16px;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-action {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 16px;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-edit {
+  background: #e3f2fd;
+}
+
+.btn-edit:hover {
+  background: #2196f3;
+  transform: scale(1.1);
+}
+
+.btn-delete {
+  background: #ffebee;
+}
+
+.btn-delete:hover {
+  background: #f44336;
+  transform: scale(1.1);
+}
+
+.department-divider {
+  height: 2px;
+  background: linear-gradient(to right, transparent, #dee2e6, transparent);
+  margin: 32px 0;
+}
+
+.no-data-message {
+  text-align: center;
+  padding: 80px 40px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.1);
+}
+
+.no-data-icon {
+  font-size: 64px;
+  display: block;
+  margin-bottom: 20px;
+  animation: bounce 2s infinite;
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.no-data-message h3 {
+  margin: 0 0 12px 0;
+  color: #2c3e50;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.no-data-message p {
+  margin: 0 0 24px 0;
+  color: #7f8c8d;
+  font-size: 16px;
+}
+
+.back-button-container {
+  margin-top: 32px;
+  text-align: center;
+}
+
+.icon {
+  font-size: 18px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .page-header {
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .department-header {
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .department-stats {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .badge {
+    width: 100%;
+  }
+
+  .components-table {
+    font-size: 13px;
+  }
+
+  .components-table th,
+  .components-table td {
+    padding: 12px 8px;
+  }
+
+  .action-buttons {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* Loading Animation */
+.loading {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}
 
 {% block sidebar_links %}
 <ul class="nav-links">
   <li>
-    <a href="{% url 'admin_dashboard' %}" class="nav-link" data-page="overview">
+    <a href="{% url 'admin_dashboard' %}" class="nav-link">
       <span class="icon">📊</span>
       <span>Overview</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'all_entities' %}" class="nav-link active" data-page="all-entities">
+    <a href="{% url 'all_entities' %}" class="nav-link active">
       <span class="icon">📋</span>
       <span>All Entities</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'admin_budget' %}" class="nav-link" data-page="budget">
+    <a href="{% url 'admin_budget' %}" class="nav-link">
       <span class="icon">💰</span>
       <span>Budget</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'admin_requests' %}" class="nav-link" data-page="requests">
-      <span class="icon">📬</span>
+    <a href="{% url 'admin_budget_requests' %}" class="nav-link">
+      <span class="icon">📝</span>
       <span>Requests</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="history">
+    <a href="#" class="nav-link">
       <span class="icon">📜</span>
       <span>History</span>
     </a>
@@ -42,7 +370,7 @@
 {% block content %}
 <div class="components-container">
   <div class="page-header">
-    <h1>All Components by Department</h1>
+    <h1>🧩 All Components by Department</h1>
     <a href="{% url 'add_component' %}" class="btn btn-primary">
       <span class="icon">➕</span> Add New Component
     </a>

@@ -1,36 +1,391 @@
 {% extends 'base_dashboard.html' %}
-{% load custom_filters %}
+{% load static %}
 
 {% block title %}Budget Management - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.budget-container {
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 28px 32px;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+}
+
+.page-header h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.budget-form-card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.1);
+  padding: 28px;
+  height: fit-content;
+  position: sticky;
+  top: 20px;
+}
+
+.form-card-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #f0f3f5;
+}
+
+.form-card-header h2 {
+  margin: 0 0 8px 0;
+  color: #2c3e50;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.form-card-header p {
+  margin: 0;
+  color: #7f8c8d;
+  font-size: 14px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #2c3e50;
+  font-size: 14px;
+}
+
+.required {
+  color: #e74c3c;
+}
+
+.form-control {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 15px;
+  transition: border-color 0.3s;
+  box-sizing: border-box;
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+}
+
+select.form-control {
+  cursor: pointer;
+}
+
+.budget-type-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.radio-card {
+  position: relative;
+}
+
+.radio-card input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+}
+
+.radio-card label {
+  display: block;
+  padding: 16px;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.3s;
+  text-align: center;
+  background: #fff;
+}
+
+.radio-card input[type="radio"]:checked + label {
+  border-color: #667eea;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  font-weight: 700;
+}
+
+.radio-card label .icon {
+  font-size: 24px;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.radio-card label .title {
+  display: block;
+  font-size: 14px;
+  color: #2c3e50;
+  margin-bottom: 4px;
+}
+
+.radio-card label .desc {
+  display: block;
+  font-size: 12px;
+  color: #7f8c8d;
+  font-weight: 400;
+}
+
+.btn-submit {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+.budget-overview {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.1);
+  padding: 28px;
+}
+
+.overview-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #f0f3f5;
+}
+
+.overview-header h2 {
+  margin: 0;
+  color: #2c3e50;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.department-budget-card {
+  background: linear-gradient(to right, #f8f9fa, #fff);
+  border: 2px solid #e9ecef;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+  transition: all 0.3s;
+}
+
+.department-budget-card:hover {
+  border-color: #667eea;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+}
+
+.dept-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.dept-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #2c3e50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.budget-badge {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.budget-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.stat-item {
+  text-align: center;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #7f8c8d;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.stat-value.positive {
+  color: #27ae60;
+}
+
+.stat-value.negative {
+  color: #e74c3c;
+}
+
+.progress-bar-container {
+  background: #e9ecef;
+  border-radius: 10px;
+  height: 12px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: var(--progress-width, 0%);
+  background: linear-gradient(90deg, #27ae60, #2ecc71);
+  transition: width 0.5s ease;
+  border-radius: 10px;
+}
+
+.progress-bar.warning {
+  background: linear-gradient(90deg, #f39c12, #f1c40f);
+}
+
+.progress-bar.danger {
+  background: linear-gradient(90deg, #e74c3c, #c0392b);
+}
+
+.alert {
+  padding: 16px 20px;
+  border-radius: 10px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.alert-success {
+  background: #d4edda;
+  color: #155724;
+  border-left: 4px solid #28a745;
+}
+
+.alert-error {
+  background: #f8d7da;
+  color: #721c24;
+  border-left: 4px solid #dc3545;
+}
+
+.usage-text {
+  text-align: center;
+  margin-top: 8px;
+  font-size: 13px;
+  color: #7f8c8d;
+}
+
+.usage-text.over-budget {
+  color: #e74c3c;
+  font-weight: 700;
+}
+
+.over-budget-warning {
+  font-size: 11px;
+  display: block;
+  margin-top: 2px;
+}
+
+.no-budget-message {
+  text-align: center;
+  color: #95a5a6;
+  padding: 40px;
+  font-size: 15px;
+}
+
+@media (max-width: 1024px) {
+  .content-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .budget-form-card {
+    position: static;
+  }
+}
+</style>
+{% endblock %}
 
 {% block sidebar_links %}
 <ul class="nav-links">
   <li>
-    <a href="{% url 'admin_dashboard' %}" class="nav-link" data-page="overview">
+    <a href="{% url 'admin_dashboard' %}" class="nav-link">
       <span class="icon">📊</span>
       <span>Overview</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'all_entities' %}" class="nav-link" data-page="all-entities">
+    <a href="{% url 'all_entities' %}" class="nav-link">
       <span class="icon">📋</span>
       <span>All Entities</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'admin_budget' %}" class="nav-link active" data-page="budget">
+    <a href="{% url 'admin_budget' %}" class="nav-link active">
       <span class="icon">💰</span>
       <span>Budget</span>
     </a>
   </li>
   <li>
-    <a href="{% url 'admin_requests' %}" class="nav-link" data-page="requests">
-      <span class="icon">📬</span>
+    <a href="{% url 'admin_budget_requests' %}" class="nav-link">
+      <span class="icon">📝</span>
       <span>Requests</span>
     </a>
   </li>
   <li>
-    <a href="#" class="nav-link" data-page="history">
+    <a href="#" class="nav-link">
       <span class="icon">📜</span>
       <span>History</span>
     </a>
@@ -43,158 +398,125 @@
 {% block content %}
 <div class="budget-container">
   <div class="page-header">
-    <h1>Department Budgets</h1>
-    <button class="btn btn-primary" onclick="openBudgetModal()">
-      <span class="icon">➕</span> Create Budget
-    </button>
+    <h1>💰 Budget Management</h1>
   </div>
 
-  <!-- Budget Stats -->
-  <div class="stats-grid" style="margin-bottom: 30px;">
-    <div class="stat-card">
-      <div class="stat-icon">🏢</div>
-      <div class="stat-details">
-        <h3>Total Departments</h3>
-        <p class="stat-number">{{ departments.count }}</p>
+  <div class="content-grid">
+    <!-- Budget Form -->
+    <div class="budget-form-card">
+      <div class="form-card-header">
+        <h2>💵 Set Department Budget</h2>
+        <p>Choose budget type and amount</p>
       </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">💰</div>
-      <div class="stat-details">
-        <h3>Total Budget Allocated</h3>
-        <p class="stat-number">₹{{ budgets|sum_budget }}</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">📅</div>
-      <div class="stat-details">
-        <h3>Current Month</h3>
-        <p class="stat-number">{{ current_month|date:"F Y" }}</p>
-      </div>
-    </div>
-  </div>
 
-  <!-- Budgets Table -->
-  {% if budgets %}
-  <div class="budget-section">
-    <h2>All Budgets</h2>
-    <div class="components-table">
-      <table>
-        <thead>
-          <tr>
-            <th>Department</th>
-            <th>Month</th>
-            <th>Amount (₹)</th>
-            <th>Type</th>
-            <th>Created By</th>
-            <th>Created Date</th>
-            <th>Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for budget in budgets %}
-          <tr>
-            <td>
-              <div class="department-name">
-                <span class="dept-icon">🏢</span>
-                {{ budget.department.name }}
-              </div>
-            </td>
-            <td>{{ budget.month|date:"F Y" }}</td>
-            <td class="amount">₹{{ budget.amount|floatformat:2 }}</td>
-            <td>
-              <span class="badge {% if budget.budget_type == 'monthly' %}badge-primary{% else %}badge-success{% endif %}">
-                {{ budget.get_budget_type_display }}
-              </span>
-            </td>
-            <td>{{ budget.created_by.username|default:"Admin" }}</td>
-            <td>{{ budget.created_at|date:"M d, Y" }}</td>
-            <td>{{ budget.notes|truncatewords:10 }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-  {% else %}
-  <div class="no-data-message">
-    <span class="no-data-icon">💰</span>
-    <h3>No Budgets Created</h3>
-    <p>Start by creating a budget for a department.</p>
-    <button class="btn btn-primary" onclick="openBudgetModal()">Create First Budget</button>
-  </div>
-  {% endif %}
-</div>
+      <form method="POST" action="{% url 'admin_budget' %}">
+        {% csrf_token %}
+        
+        <div class="form-group">
+          <label for="department">Select Department <span class="required">*</span></label>
+          <select id="department" name="department" class="form-control" required>
+            <option value="">-- Choose Department --</option>
+            {% for dept in departments %}
+            <option value="{{ dept.id }}">{{ dept.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
 
-<!-- Create Budget Modal -->
-<div id="budgetModal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2>Create Budget</h2>
-      <span class="close" onclick="closeBudgetModal()">&times;</span>
+        <div class="budget-type-group">
+          <div class="radio-card">
+            <input type="radio" id="monthly" name="budget_type" value="monthly" required>
+            <label for="monthly">
+              <span class="icon">🔄</span>
+              <span class="title">Monthly Budget</span>
+              <span class="desc">Override existing</span>
+            </label>
+          </div>
+          <div class="radio-card">
+            <input type="radio" id="incremental" name="budget_type" value="incremental">
+            <label for="incremental">
+              <span class="icon">➕</span>
+              <span class="title">Add to Budget</span>
+              <span class="desc">Incremental amount</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="amount">Amount (₹) <span class="required">*</span></label>
+          <input 
+            type="number" 
+            id="amount" 
+            name="amount" 
+            class="form-control" 
+            step="0.01" 
+            min="0" 
+            required
+            placeholder="Enter amount"
+          >
+        </div>
+
+        <button type="submit" class="btn-submit">
+          💾 Set Budget
+        </button>
+      </form>
     </div>
-    <form method="POST" action="{% url 'admin_budget' %}" class="entity-form">
-      {% csrf_token %}
-      
-      <div class="form-group">
-        <label for="department">Department <span class="required">*</span></label>
-        <select id="department" name="department" class="form-control" required>
-          <option value="">Select Department</option>
-          {% for dept in departments %}
-          <option value="{{ dept.id }}">{{ dept.name }}</option>
-          {% endfor %}
-        </select>
+
+    <!-- Budget Overview -->
+    <div class="budget-overview">
+      <div class="overview-header">
+        <h2>📊 Budget Overview</h2>
       </div>
-      
-      <div class="form-group">
-        <label for="budget_type">Budget Type <span class="required">*</span></label>
-        <select id="budget_type" name="budget_type" class="form-control" required>
-          <option value="monthly">Monthly Budget</option>
-          <option value="increment">Budget Increment</option>
-        </select>
-      </div>
-      
-      <div class="form-group">
-        <label for="month">Month <span class="required">*</span></label>
-        <input type="month" id="month" name="month" class="form-control" required 
-               value="{{ current_month|date:'Y-m' }}">
-      </div>
-      
-      <div class="form-group">
-        <label for="amount">Amount (₹) <span class="required">*</span></label>
-        <input type="number" id="amount" name="amount" class="form-control" 
-               step="0.01" min="0" required placeholder="0.00">
-      </div>
-      
-      <div class="form-group">
-        <label for="notes">Notes <span class="optional">(Optional)</span></label>
-        <textarea id="notes" name="notes" class="form-control" rows="3" 
-                  placeholder="Additional notes or reason for this budget"></textarea>
-      </div>
-      
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Create Budget</button>
-        <button type="button" class="btn btn-secondary" onclick="closeBudgetModal()">Cancel</button>
-      </div>
-    </form>
+
+      {% if department_budgets %}
+        {% for item in department_budgets %}
+        <div class="department-budget-card">
+          <div class="dept-header">
+            <span class="dept-name">
+              🏢 {{ item.department.name }}
+            </span>
+            <span class="budget-badge">
+              ₹{{ item.budget_amount|floatformat:2 }}
+            </span>
+          </div>
+
+          <div class="budget-stats">
+            <div class="stat-item">
+              <div class="stat-label">Base (Monthly)</div>
+              <div class="stat-value">₹{{ item.base_amount|floatformat:0 }}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Increments</div>
+              <div class="stat-value">₹{{ item.increment_amount|floatformat:0 }}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Total Budget</div>
+              <div class="stat-value">₹{{ item.budget_amount|floatformat:0 }}</div>
+            </div>
+          </div>
+
+          <div class="progress-bar-container">
+            <div class="progress-bar 
+                        {% if item.percentage_used > 90 %}danger
+                        {% elif item.percentage_used > 75 %}warning
+                        {% endif %}"
+                 style="--progress-width: {{ item.percentage_used }}%;">
+            </div>
+          </div>
+          
+          <div class="usage-text {% if item.actual_percentage > 100 %}over-budget{% endif %}">
+            {{ item.actual_percentage|floatformat:1 }}% Used
+            {% if item.actual_percentage > 100 %}
+              <span class="over-budget-warning">⚠️ Over Budget!</span>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="no-budget-message">
+          <p>No budgets set yet. Create your first budget using the form!</p>
+        </div>
+      {% endif %}
+    </div>
   </div>
 </div>
-
-<script>
-function openBudgetModal() {
-  document.getElementById('budgetModal').style.display = 'block';
-}
-
-function closeBudgetModal() {
-  document.getElementById('budgetModal').style.display = 'none';
-}
-
-// Close modal when clicking outside
-window.onclick = function(event) {
-  const modal = document.getElementById('budgetModal');
-  if (event.target == modal) {
-    modal.style.display = 'none';
-  }
-}
-</script>
 {% endblock %}
