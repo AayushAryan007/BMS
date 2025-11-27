@@ -1,0 +1,98 @@
+
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}History - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.history-wrapper{max-width:1300px;margin:24px auto;padding:0 14px}
+.filter-bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;background:#fff;border:1px solid #e3e7eb;padding:12px 14px;border-radius:14px}
+.filter-bar input, .filter-bar select{padding:8px 10px;border:1.5px solid #d3d9df;border-radius:8px;font-size:14px}
+.filter-bar button{padding:8px 14px;border:none;background:#667eea;color:#fff;border-radius:8px;font-weight:600;cursor:pointer}
+.log-table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #e3e7eb;border-radius:14px;overflow:hidden}
+.log-table thead th{background:#f5f7fb;padding:10px 12px;font-size:12px;font-weight:700;color:#54606d;text-transform:uppercase;letter-spacing:.5px}
+.log-table tbody td{padding:10px 12px;font-size:13px;border-top:1px solid #eef1f4}
+.log-table tbody tr:hover{background:#fafcff}
+.badge{display:inline-block;padding:4px 8px;border-radius:14px;font-size:11px;font-weight:600}
+.badge-budget_request_create{background:#e3f2fd;color:#0d47a1}
+.badge-budget_request_approve{background:#d4edda;color:#155724}
+.badge-budget_request_reject{background:#f8d7da;color:#721c24}
+.badge-budget_request_revise{background:#d1ecf1;color:#0c5460}
+.badge-entity_create{background:#ede7f6;color:#4527a0}
+.badge-entity_update{background:#fff3cd;color:#856404}
+.badge-entity_delete{background:#fbe9e7;color:#c62828}
+.pagination{display:flex;gap:8px;justify-content:center;margin:18px 0}
+.page-btn{padding:8px 12px;border-radius:8px;border:1px solid #d0d6dc;background:#fff;color:#2c3e50;text-decoration:none;font-size:13px}
+.page-btn.active{background:#667eea;color:#fff;border-color:#667eea}
+.empty{padding:40px;text-align:center;color:#7d8894}
+</style>
+{% endblock %}
+
+{% block sidebar_links %}
+<ul class="nav-links">
+  <li><a href="{% url 'admin_dashboard' %}" class="nav-link"><span class="icon">📊</span><span>Overview</span></a></li>
+  <li><a href="{% url 'all_entities' %}" class="nav-link"><span class="icon">📋</span><span>All Entities</span></a></li>
+  <li><a href="{% url 'admin_budget' %}" class="nav-link"><span class="icon">💰</span><span>Budget</span></a></li>
+  <li><a href="{% url 'admin_budget_requests' %}" class="nav-link"><span class="icon">📝</span><span>Requests</span></a></li>
+  <li><a href="{% url 'admin_history' %}" class="nav-link active"><span class="icon">📜</span><span>History</span></a></li>
+</ul>
+{% endblock %}
+
+{% block page_title %}Activity History{% endblock %}
+
+{% block content %}
+<div class="history-wrapper">
+  <form class="filter-bar" method="get">
+    <input type="text" name="q" placeholder="Search text / user / type" value="{{ q }}">
+    <select name="action">
+      <option value="">All Actions</option>
+      {% for code,label in action_choices %}
+        <option value="{{ code }}" {% if action == code %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+    {% if q or action %}
+      <a href="{% url 'admin_history' %}" class="page-btn" style="align-self:center">Reset</a>
+    {% endif %}
+  </form>
+
+  {% if logs %}
+  <table class="log-table">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>Action</th>
+        <th>Target</th>
+        <th>Description</th>
+        <th>User</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in logs %}
+      <tr>
+        <td>{{ l.created_at|date:"Y-m-d H:i" }}</td>
+        <td><span class="badge badge-{{ l.action_type }}">{{ l.action_type|title }}</span></td>
+        <td>{{ l.target_type }} #{{ l.target_id }}</td>
+        <td>{{ l.description|default:"—" }}</td>
+        <td>{{ l.actor.username|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="pagination">
+    {% if page_obj.has_previous %}
+      <a class="page-btn" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&action={{ action }}">&laquo; Prev</a>
+    {% endif %}
+    <span class="page-btn active">{{ page_obj.number }}</span>
+    {% if page_obj.has_next %}
+      <a class="page-btn" href="?page={{ page_obj.next_page_number }}&q={{ q }}&action={{ action }}">Next &raquo;</a>
+    {% endif %}
+  </div>
+  {% else %}
+    <div class="empty">No activity logged yet.</div>
+  {% endif %}
+</div>
+{% endblock %}
+```
